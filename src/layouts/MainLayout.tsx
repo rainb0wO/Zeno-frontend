@@ -4,13 +4,13 @@ import {
   ApartmentOutlined,
   BuildOutlined,
   DollarOutlined,
-  HomeOutlined,
   LogoutOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
   TeamOutlined,
   UserOutlined,
   BarChartOutlined,
+  FundOutlined,
 } from '@ant-design/icons';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { authApi } from '../services/auth';
@@ -22,8 +22,21 @@ import './MainLayout.css';
 const { Header, Sider, Content } = Layout;
 const { Title } = Typography;
 
+const ROLE_LABEL: Record<string, string> = {
+  ADMIN: '管理员',
+  MANAGER: '经理',
+  HR: '人事',
+  USER: '员工',
+  SUPER_ADMIN: '超级管理员',
+};
+
+function roleLabel(role?: string): string {
+  if (!role) return '';
+  return ROLE_LABEL[role.toUpperCase()] || role;
+}
+
 const menuItems = [
-  { key: '/dashboard', label: '仪表盘', icon: <HomeOutlined /> },
+  { key: '/dashboard', label: '生产看板', icon: <FundOutlined /> },
   { key: '/factory', label: '厂区', icon: <BuildOutlined /> },
   { key: '/department', label: '部门', icon: <ApartmentOutlined /> },
   { key: '/personnel', label: '员工', icon: <TeamOutlined /> },
@@ -142,7 +155,7 @@ const MainLayout = () => {
               }}
             >
               <Button type="primary" icon={<UserOutlined />}>
-                {screens.md ? `${user?.username || '用户'}（${user?.role || ''}）` : (user?.username || '用户')}
+                {screens.md ? `${user?.username || '用户'}（${roleLabel(user?.role)}）` : (user?.username || '用户')}
               </Button>
             </Dropdown>
           </Space>

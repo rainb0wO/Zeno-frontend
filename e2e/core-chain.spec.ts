@@ -22,7 +22,7 @@ test('登录后创建员工和生产计划', async ({ page, request }) => {
   await page.getByPlaceholder('用户名或手机号').fill(username);
   await page.getByPlaceholder('密码').fill(password);
   await page.getByRole('button', { name: '登录' }).click();
-  await expect(page.getByRole('heading', { name: '仪表盘' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '生产看板' })).toBeVisible();
 
   const stamp = Date.now();
   await page.goto('/personnel');

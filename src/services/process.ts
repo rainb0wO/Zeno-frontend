@@ -1,4 +1,5 @@
 import { requireList } from '../domain/apiEnvelope';
+import { sortProcesses } from '../domain/processOrder';
 import { apiDelete, apiGet, apiPost, apiPut } from './http';
 import { endpoints } from './endpoints';
 
@@ -26,10 +27,41 @@ export interface GeneratedProcesses {
   message: string;
 }
 
+export interface ProcessInsertInput {
+  name: string;
+  description?: string;
+  /** 0 起的插入下标。0 插到最前，等于当前条数时追加到末尾。 */
+  position: number;
+}
+
+/**
+ * 工序资源。插入和排序对齐后端尚未合并的约定：
+ * - GET  /processes/plan/:planId
+ * - POST /processes                         仅首稿 { planId, processes }。已有工序时后端拒绝覆盖
+ * - POST /processes/plan/:planId/insert     { name, description?, position }，position 从 0 起
+ * - PUT  /processes/plan/:planId/order      { processIds }，必须是该计划当前全部工序
+ * - PUT  /processes/:id                     修改名称和说明
+ * - DELETE /processes/:id                   删除工序，并级联删除该工序下的计件
+ */
 export const processApi = {
   listByPlan: async (planId: string) => {
     const result = await apiGet<{ processes: ProcessRecord[] }>(endpoints.planProcesses(planId));
-    return requireList<ProcessRecord>(result, 'processes');
+    return sortProcesses(requireList<ProcessRecord>(result, 'processes'));
+  },
+
+  insert: async (planId: string, input: ProcessInsertInput) => {
+    const result = await apiPost<{ process: ProcessRecord }>(endpoints.planProcessInsert(planId), {
+      name: input.name,
+      description: input.description,
+      position: input.position,
+    });
+    if (!result.process?.id) throw new Error('响应缺少 process');
+    return { message: result.message, process: result.process };
+  },
+
+  reorder: async (planId: string, processIds: string[]) => {
+    const result = await apiPut(endpoints.planProcessOrder(planId), { processIds });
+    return result.message;
   },
 
   generate: async (input: GenerateProcessInput): Promise<GeneratedProcesses> => {

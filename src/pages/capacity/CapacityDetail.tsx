@@ -2,12 +2,14 @@ import { useCallback, useEffect, useState } from 'react';
 import { Alert, Button, Card, Descriptions, Form, Input, InputNumber, Modal, Select, Space, Table, message } from 'antd';
 import { useNavigate, useParams } from 'react-router-dom';
 import { readErrorMessage } from '../../domain/apiEnvelope';
+import { sortProcesses } from '../../domain/processOrder';
 import { useAccess } from '../../hooks/useAccess';
 import { capacityApi, planStatusLabel, type ProductionPlan } from '../../services/capacity';
 import { personnelApi, type Employee } from '../../services/personnel';
 import { pieceWorkApi, type PieceWork } from '../../services/pieceWork';
 import { processApi, type ProcessRecord, type ProcessStep } from '../../services/process';
 import { useFactoryStore } from '../../stores/factoryStore';
+import ProcessEditor, { type ProcessInsertRequest } from './ProcessEditor';
 
 const CapacityDetail = () => {
   const { id } = useParams();
@@ -15,7 +17,6 @@ const CapacityDetail = () => {
   const factory = useFactoryStore((state) => state.currentFactory);
   const { canWriteCore } = useAccess();
   const [generateForm] = Form.useForm<{ clothingType: string; craftType: string; material: string }>();
-  const [processForm] = Form.useForm<ProcessStep>();
   const [pieceForm] = Form.useForm<{ processId: string; employeeId: string; quantity: number }>();
   const [plan, setPlan] = useState<ProductionPlan | null>(null);
   const [processes, setProcesses] = useState<ProcessRecord[]>([]);
@@ -25,10 +26,11 @@ const CapacityDetail = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [generateOpen, setGenerateOpen] = useState(false);
-  const [editing, setEditing] = useState<ProcessRecord | null>(null);
   const [pieceOpen, setPieceOpen] = useState(false);
+  const [appendToken, setAppendToken] = useState(0);
 
   const factoryId = factory?.id;
+  const orderedProcesses = sortProcesses(processes);
   const load = useCallback(async () => {
     if (!id || !factoryId) return;
     setLoading(true);
@@ -55,6 +57,20 @@ const CapacityDetail = () => {
     void load();
   }, [load]);
 
+  const openGenerate = () => {
+    if (orderedProcesses.length > 0) {
+      message.warning('计划里已有工序，不能整表覆盖');
+      return;
+    }
+    generateForm.setFieldsValue({
+      clothingType: plan?.clothingType || '',
+      craftType: plan?.craftType || '',
+      material: plan?.material || '',
+    });
+    setDrafts([]);
+    setGenerateOpen(true);
+  };
+
   const generate = async () => {
     const values = await generateForm.validateFields();
     try {
@@ -72,6 +88,11 @@ const CapacityDetail = () => {
 
   const persistDrafts = async () => {
     if (!id || !drafts.length) return;
+    if (orderedProcesses.length > 0) {
+      message.warning('计划里已有工序，不能整表覆盖');
+      setGenerateOpen(false);
+      return;
+    }
     try {
       const saved = await processApi.save(id, drafts);
       message.success(saved.message);
@@ -83,15 +104,46 @@ const CapacityDetail = () => {
     }
   };
 
-  const saveProcess = async () => {
-    if (!editing) return;
-    const values = await processForm.validateFields();
+  const insertProcess = async (input: ProcessInsertRequest) => {
+    if (!id) return;
     try {
-      message.success(await processApi.update(editing.id, values));
-      setEditing(null);
+      const saved = await processApi.insert(id, input);
+      message.success(saved.message || '已增加工序');
       await load();
     } catch (err) {
-      message.error(readErrorMessage(err));
+      message.error(readErrorMessage(err, '增加工序失败'));
+      throw err;
+    }
+  };
+
+  const updateProcess = async (processId: string, input: ProcessStep) => {
+    try {
+      message.success(await processApi.update(processId, input));
+      await load();
+    } catch (err) {
+      message.error(readErrorMessage(err, '保存工序失败'));
+      throw err;
+    }
+  };
+
+  const deleteProcess = async (processId: string) => {
+    try {
+      message.success(await processApi.remove(processId));
+      await load();
+    } catch (err) {
+      message.error(readErrorMessage(err, '删除工序失败'));
+      throw err;
+    }
+  };
+
+  const reorderProcesses = async (ids: string[]) => {
+    if (!id) return;
+    try {
+      await processApi.reorder(id, ids);
+      await load();
+    } catch (err) {
+      message.error(readErrorMessage(err, '调整工序顺序失败'));
+      throw err;
     }
   };
 
@@ -109,7 +161,7 @@ const CapacityDetail = () => {
   };
 
   const employeeName = (employeeId: string) => employees.find((item) => item.id === employeeId)?.name || employeeId;
-  const processName = (processId?: string) => processes.find((item) => item.id === processId)?.name || processId || '-';
+  const processName = (processId?: string) => orderedProcesses.find((item) => item.id === processId)?.name || processId || '-';
 
   return (
     <div className="page-container">
@@ -130,28 +182,28 @@ const CapacityDetail = () => {
       <Card
         title="工序"
         loading={loading}
-        extra={canWriteCore && <Button onClick={() => { generateForm.setFieldsValue({ clothingType: plan?.clothingType || '', craftType: plan?.craftType || '', material: plan?.material || '' }); setDrafts([]); setGenerateOpen(true); }}>生成工序</Button>}
+        extra={canWriteCore && (
+          <Space>
+            {orderedProcesses.length === 0 && <Button onClick={openGenerate}>生成工序</Button>}
+            <Button type="primary" onClick={() => setAppendToken((value) => value + 1)}>增加工序</Button>
+          </Space>
+        )}
         style={{ marginBottom: 16 }}
       >
-        <Table
-          rowKey="id"
-          dataSource={processes}
-          locale={{ emptyText: '还没有工序' }}
-          pagination={false}
-          columns={[
-            { title: '名称', dataIndex: 'name' },
-            { title: '说明', dataIndex: 'description', render: (value) => value || '-' },
-            {
-              title: '操作',
-              render: (_, row) => canWriteCore && <Button size="small" onClick={() => { setEditing(row); processForm.setFieldsValue({ name: row.name, description: row.description }); }}>编辑</Button>,
-            },
-          ]}
+        <ProcessEditor
+          processes={orderedProcesses}
+          canWrite={canWriteCore}
+          appendToken={appendToken}
+          onInsert={insertProcess}
+          onUpdate={updateProcess}
+          onDelete={deleteProcess}
+          onReorder={reorderProcesses}
         />
       </Card>
 
       <Card
         title="计件"
-        extra={canWriteCore && <Button onClick={() => { pieceForm.resetFields(); setPieceOpen(true); }} disabled={!processes.length}>登记计件</Button>}
+        extra={canWriteCore && <Button onClick={() => { pieceForm.resetFields(); setPieceOpen(true); }} disabled={!orderedProcesses.length}>登记计件</Button>}
       >
         <Table
           rowKey="id"
@@ -168,6 +220,12 @@ const CapacityDetail = () => {
       </Card>
 
       <Modal title="生成并保存工序" open={generateOpen} onCancel={() => setGenerateOpen(false)} footer={null} destroyOnHidden>
+        <Alert
+          type="info"
+          showIcon
+          style={{ marginBottom: 16 }}
+          title="只用于第一稿。计划里一旦已有工序，就不能再用生成结果整表覆盖。"
+        />
         <Form form={generateForm} layout="vertical">
           <Form.Item name="clothingType" label="服装类型" rules={[{ required: true, message: '请填写服装类型' }]}><Input /></Form.Item>
           <Form.Item name="craftType" label="工艺" rules={[{ required: true, message: '请填写工艺' }]}><Input /></Form.Item>
@@ -184,18 +242,12 @@ const CapacityDetail = () => {
             pagination={false}
             dataSource={drafts}
             columns={[
+              { title: '序号', render: (_, __, index) => index + 1 },
               { title: '工序', dataIndex: 'name' },
               { title: '说明', dataIndex: 'description', render: (value) => value || '-' },
             ]}
           />
         )}
-      </Modal>
-
-      <Modal title="编辑工序" open={!!editing} onCancel={() => setEditing(null)} onOk={saveProcess} okText="保存" cancelText="取消">
-        <Form form={processForm} layout="vertical">
-          <Form.Item name="name" label="名称" rules={[{ required: true, message: '请输入名称' }]}><Input /></Form.Item>
-          <Form.Item name="description" label="说明"><Input.TextArea rows={3} /></Form.Item>
-        </Form>
       </Modal>
 
       <Modal title="登记计件" open={pieceOpen} onCancel={() => setPieceOpen(false)} onOk={savePiece} okText="保存" cancelText="取消">
@@ -204,7 +256,7 @@ const CapacityDetail = () => {
             <Select options={employees.map((item) => ({ value: item.id, label: item.name }))} />
           </Form.Item>
           <Form.Item name="processId" label="工序" rules={[{ required: true, message: '请选择工序' }]}>
-            <Select options={processes.map((item) => ({ value: item.id, label: item.name }))} />
+            <Select options={orderedProcesses.map((item, index) => ({ value: item.id, label: `${index + 1}. ${item.name}` }))} />
           </Form.Item>
           <Form.Item name="quantity" label="数量" rules={[{ required: true, message: '请输入数量' }]}>
             <InputNumber min={1} style={{ width: '100%' }} />
