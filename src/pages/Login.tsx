@@ -54,7 +54,7 @@ const Login = () => {
   };
 
   return (
-    <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh', background: '#f0f2f5', padding: 16 }}>
+    <div className="auth-screen">
       <Card title="Zeno 生产辅助管理平台" style={{ width: 380, maxWidth: '100%' }}>
         <Form layout="vertical" onFinish={onFinish} requiredMark={false}>
           <Form.Item

@@ -1,19 +1,14 @@
 .process-editor {
-  overflow-x: auto;
+  overflow-x: visible;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .process-head,
 .process-row {
   display: grid;
-  grid-template-columns: 56px 28px minmax(120px, 1.2fr) minmax(140px, 1.6fr) auto;
   gap: 8px;
   align-items: center;
-  min-width: 560px;
-}
-
-.process-editor.is-readonly .process-head,
-.process-editor.is-readonly .process-row {
-  grid-template-columns: 56px minmax(120px, 1.2fr) minmax(140px, 1.6fr);
 }
 
 .process-head {
@@ -42,6 +37,12 @@
   font-weight: 600;
 }
 
+.process-name,
+.process-desc {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .process-name {
   font-weight: 500;
 }
@@ -53,6 +54,13 @@
 .process-grip {
   color: rgba(0, 0, 0, 0.45);
   cursor: grab;
+}
+
+.process-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
 }
 
 button.process-slot {
@@ -71,6 +79,7 @@ button.process-slot {
   font-weight: 400;
   line-height: 1;
   cursor: pointer;
+  touch-action: manipulation;
 }
 
 button.process-slot:hover,
@@ -87,4 +96,78 @@ button.process-slot.is-visible {
   color: #1677ff;
   border-color: #91caff;
   background: #f0f7ff;
+}
+
+@media (min-width: 768px) {
+  .process-editor {
+    overflow-x: auto;
+  }
+
+  .process-head,
+  .process-row {
+    grid-template-columns: 56px 28px minmax(120px, 1.2fr) minmax(140px, 1.6fr) auto;
+    min-width: 640px;
+  }
+
+  .process-editor.is-readonly .process-head,
+  .process-editor.is-readonly .process-row {
+    grid-template-columns: 56px minmax(120px, 1.2fr) minmax(140px, 1.6fr);
+    min-width: 480px;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) and (min-width: 768px) {
+  .process-actions .process-move.ant-btn {
+    display: none;
+  }
+}
+
+@media (max-width: 767px) {
+  .process-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .process-actions .ant-btn {
+    width: 100%;
+    margin-inline: 0;
+  }
+
+  .process-head {
+    display: none;
+  }
+
+  .process-row {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      "seq name"
+      "desc desc"
+      "actions actions";
+    min-width: 0;
+    padding: 12px;
+  }
+
+  .process-editor.is-readonly .process-row {
+    grid-template-areas:
+      "seq name"
+      "desc desc";
+  }
+
+  .process-seq { grid-area: seq; }
+  .process-name { grid-area: name; }
+  .process-desc { grid-area: desc; }
+  .process-actions { grid-area: actions; }
+  .process-grip { display: none; }
+}
+
+@media (max-width: 767px), (hover: none), (pointer: coarse) {
+  button.process-slot,
+  button.process-slot.is-visible {
+    height: 44px;
+    margin: 6px 0;
+    color: #1677ff;
+    border-color: #91caff;
+    background: #f0f7ff;
+    font-size: 15px;
+  }
 }

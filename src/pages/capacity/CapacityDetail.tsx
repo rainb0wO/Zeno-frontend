@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Button, Card, Descriptions, Form, Input, InputNumber, Modal, Select, Space, Table, message } from 'antd';
+import { Alert, Button, Card, Descriptions, Form, Input, InputNumber, Modal, Select, Space, message } from 'antd';
+import AppTable from '../../components/AppTable';
 import { useNavigate, useParams } from 'react-router-dom';
 import { readErrorMessage } from '../../domain/apiEnvelope';
 import { sortProcesses } from '../../domain/processOrder';
@@ -183,7 +184,7 @@ const CapacityDetail = () => {
         title="工序"
         loading={loading}
         extra={canWriteCore && (
-          <Space>
+          <Space wrap>
             {orderedProcesses.length === 0 && <Button onClick={openGenerate}>生成工序</Button>}
             <Button type="primary" onClick={() => setAppendToken((value) => value + 1)}>增加工序</Button>
           </Space>
@@ -205,7 +206,7 @@ const CapacityDetail = () => {
         title="计件"
         extra={canWriteCore && <Button onClick={() => { pieceForm.resetFields(); setPieceOpen(true); }} disabled={!orderedProcesses.length}>登记计件</Button>}
       >
-        <Table
+        <AppTable
           rowKey="id"
           dataSource={pieceWorks}
           locale={{ emptyText: '还没有计件记录' }}
@@ -230,13 +231,13 @@ const CapacityDetail = () => {
           <Form.Item name="clothingType" label="服装类型" rules={[{ required: true, message: '请填写服装类型' }]}><Input /></Form.Item>
           <Form.Item name="craftType" label="工艺" rules={[{ required: true, message: '请填写工艺' }]}><Input /></Form.Item>
           <Form.Item name="material" label="面料" rules={[{ required: true, message: '请填写面料' }]}><Input /></Form.Item>
-          <Space>
+          <Space wrap>
             <Button onClick={generate}>生成预览</Button>
             <Button type="primary" disabled={!drafts.length} onClick={persistDrafts}>保存到计划</Button>
           </Space>
         </Form>
         {drafts.length > 0 && (
-          <Table
+          <AppTable
             style={{ marginTop: 16 }}
             rowKey={(_, index) => String(index)}
             pagination={false}

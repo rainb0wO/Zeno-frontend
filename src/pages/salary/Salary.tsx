@@ -61,7 +61,7 @@ const SalaryPage = () => {
             />
           </Form.Item>
           <Form.Item name="month" label="月份" rules={[{ required: true, message: '请选择月份' }]}>
-            <DatePicker picker="month" style={{ width: '100%' }} />
+            <DatePicker picker="month" inputReadOnly style={{ width: '100%' }} />
           </Form.Item>
           <Button type="primary" htmlType="submit" loading={loading}>计算</Button>
         </Form>

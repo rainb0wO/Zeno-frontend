@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, Empty, Form, Input, Modal, Space } from 'antd';
+import { Button, Empty, Form, Input, Modal } from 'antd';
 import { HolderOutlined } from '@ant-design/icons';
 import {
   PROCESS_DELETE_CONFIRM_MS,
@@ -29,6 +29,23 @@ interface ProcessEditorProps {
   onReorder: (ids: string[]) => Promise<void>;
 }
 
+function useAllowRowDrag() {
+  const [allow, setAllow] = useState(false);
+  useEffect(() => {
+    const fine = window.matchMedia('(hover: hover) and (pointer: fine)');
+    const narrow = window.matchMedia('(max-width: 767px)');
+    const update = () => setAllow(fine.matches && !narrow.matches);
+    update();
+    fine.addEventListener('change', update);
+    narrow.addEventListener('change', update);
+    return () => {
+      fine.removeEventListener('change', update);
+      narrow.removeEventListener('change', update);
+    };
+  }, []);
+  return allow;
+}
+
 const ProcessEditor = ({
   processes,
   canWrite,
@@ -49,6 +66,7 @@ const ProcessEditor = ({
   const [incomingSeen, setIncomingSeen] = useState(incomingKey);
   const [rows, setRows] = useState(incoming);
   const dragId = useRef<string | null>(null);
+  const allowRowDrag = useAllowRowDrag();
   const [seenAppend, setSeenAppend] = useState(appendToken);
   const [insertForm] = Form.useForm<ProcessStep>();
   const [editForm] = Form.useForm<ProcessStep>();
@@ -102,14 +120,8 @@ const ProcessEditor = ({
     }
   };
 
-  const dropOn = async (targetId: string) => {
-    const fromId = dragId.current;
-    dragId.current = null;
-    setDraggingId(null);
-    setDropTargetId(null);
-    if (!canWrite || !fromId) return;
-    const nextIds = reorderByDrop(rows.map((row) => row.id), fromId, targetId);
-    if (!nextIds) return;
+  const commitOrder = async (nextIds: string[] | null) => {
+    if (!canWrite || !nextIds) return;
     const previous = rows;
     setRows(orderByIds(rows, nextIds));
     try {
@@ -117,6 +129,22 @@ const ProcessEditor = ({
     } catch {
       setRows(previous);
     }
+  };
+
+  const dropOn = async (targetId: string) => {
+    const fromId = dragId.current;
+    dragId.current = null;
+    setDraggingId(null);
+    setDropTargetId(null);
+    if (!fromId) return;
+    await commitOrder(reorderByDrop(rows.map((row) => row.id), fromId, targetId));
+  };
+
+  const moveBy = (id: string, offset: -1 | 1) => {
+    const index = rows.findIndex((row) => row.id === id);
+    const target = rows[index + offset];
+    if (!target) return;
+    void commitOrder(reorderByDrop(rows.map((row) => row.id), id, target.id));
   };
 
   const insertHint = insertAt == null
@@ -148,14 +176,14 @@ const ProcessEditor = ({
           </div>
           {rows.map((row, index) => (
             <div key={row.id}>
-              {canWrite && index > 0 && (
+              {canWrite && (
                 <button type="button" className="process-slot" onClick={() => openInsert(index)}>
                   在此增加工序
                 </button>
               )}
               <div
                 className={`process-row${draggingId === row.id ? ' is-dragging' : ''}${dropTargetId === row.id ? ' is-drop-target' : ''}`}
-                draggable={canWrite}
+                draggable={canWrite && allowRowDrag}
                 onDragStart={(event) => {
                   if (!canWrite) return;
                   dragId.current = row.id;
@@ -183,9 +211,10 @@ const ProcessEditor = ({
                 <span className="process-name" data-testid="process-name">{row.name}</span>
                 <span className="process-desc">{row.description || '-'}</span>
                 {canWrite && (
-                  <Space>
+                  <div className="process-actions">
+                    <Button className="process-move" aria-label={`上移${row.name}`} disabled={index === 0} onClick={() => moveBy(row.id, -1)}>上移</Button>
+                    <Button className="process-move" aria-label={`下移${row.name}`} disabled={index === rows.length - 1} onClick={() => moveBy(row.id, 1)}>下移</Button>
                     <Button
-                      size="small"
                       onClick={() => {
                         setEditing(row);
                         editForm.setFieldsValue({ name: row.name, description: row.description });
@@ -193,8 +222,8 @@ const ProcessEditor = ({
                     >
                       编辑
                     </Button>
-                    <Button size="small" danger onClick={() => setPendingDelete(row)}>删除</Button>
-                  </Space>
+                    <Button danger onClick={() => setPendingDelete(row)}>删除</Button>
+                  </div>
                 )}
               </div>
             </div>

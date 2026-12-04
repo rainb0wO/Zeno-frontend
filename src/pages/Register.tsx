@@ -44,7 +44,7 @@ const Register = () => {
   };
 
   return (
-    <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh', background: '#f0f2f5', padding: 16 }}>
+    <div className="auth-screen">
       <Card title="注册厂区管理员" style={{ width: 420, maxWidth: '100%' }}>
         <Form layout="vertical" onFinish={onFinish} requiredMark={false}>
           <Form.Item name="factoryName" label="厂区名称" rules={[{ required: true, message: '请输入厂区名称' }]}>

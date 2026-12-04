@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Button, DatePicker, Empty, Form, Input, InputNumber, Modal, Select, Space, Table, message } from 'antd';
+import { Alert, Button, DatePicker, Empty, Form, Input, InputNumber, Modal, Select, Space, message } from 'antd';
+import AppTable from '../../components/AppTable';
 import { useNavigate } from 'react-router-dom';
 import dayjs from 'dayjs';
 import { readErrorMessage } from '../../domain/apiEnvelope';
@@ -81,7 +82,7 @@ const CapacityPage = () => {
         {canWriteCore && <Button type="primary" onClick={() => { form.resetFields(); setOpen(true); }}>新建计划</Button>}
       </div>
       {error && <Alert title={error} type="error" showIcon style={{ marginBottom: 16 }} />}
-      <Table
+      <AppTable
         rowKey="id"
         loading={loading}
         dataSource={rows}
@@ -96,7 +97,7 @@ const CapacityPage = () => {
           {
             title: '操作',
             render: (_, row) => (
-              <Space>
+              <Space wrap>
                 <Button size="small" onClick={() => navigate(`/capacity/${row.id}`)}>工序与计件</Button>
                 {isFactoryAdmin && (
                   <Button size="small" danger onClick={() => Modal.confirm({
@@ -119,7 +120,7 @@ const CapacityPage = () => {
         <Form form={form} layout="vertical">
           <Form.Item name="productName" label="产品名称" rules={[{ required: true, message: '请输入产品名称' }]}><Input /></Form.Item>
           <Form.Item name="targetQty" label="目标产量" rules={[{ required: true, message: '请输入目标产量' }]}><InputNumber min={1} style={{ width: '100%' }} /></Form.Item>
-          <Form.Item name="range" label="起止日期" rules={[{ required: true, message: '请选择日期' }]}><DatePicker.RangePicker style={{ width: '100%' }} /></Form.Item>
+          <Form.Item name="range" label="起止日期" rules={[{ required: true, message: '请选择日期' }]}><DatePicker.RangePicker inputReadOnly style={{ width: '100%' }} /></Form.Item>
           <Form.Item name="status" label="状态" initialValue="IN_PROGRESS" rules={[{ required: true, message: '请选择状态' }]}>
             <Select options={[
               { value: 'PENDING', label: '待开始' },

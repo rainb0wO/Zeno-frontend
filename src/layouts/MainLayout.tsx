@@ -97,6 +97,7 @@ const MainLayout = () => {
 
   const menu = (
     <Menu
+      className="mobile-nav"
       mode="inline"
       selectedKeys={selected ? [selected] : []}
       items={menuItems}
@@ -115,7 +116,19 @@ const MainLayout = () => {
         </Sider>
       )}
       {!screens.lg && (
-        <Drawer placement="left" open={drawerOpen} onClose={() => setDrawerOpen(false)} styles={{ body: { padding: 0 } }} width={240}>
+        <Drawer
+          placement="left"
+          open={drawerOpen}
+          onClose={() => setDrawerOpen(false)}
+          width={280}
+          styles={{
+            header: { paddingTop: 'max(16px, env(safe-area-inset-top))' },
+            body: {
+              padding: 0,
+              paddingBottom: 'env(safe-area-inset-bottom)',
+            },
+          }}
+        >
           <div className="logo-container" style={{ paddingTop: 16 }}>
             <img src="/zeno-logo.png" alt="Zeno" style={{ width: '60%' }} />
           </div>
@@ -127,6 +140,7 @@ const MainLayout = () => {
           <Button
             type="text"
             className="menu-toggle"
+            aria-label={screens.lg ? (collapsed ? '展开侧栏' : '收起侧栏') : '打开菜单'}
             icon={screens.lg ? (collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />) : <MenuUnfoldOutlined />}
             onClick={() => (screens.lg ? setCollapsed((value) => !value) : setDrawerOpen(true))}
           />
@@ -136,7 +150,6 @@ const MainLayout = () => {
               value={currentFactory?.id}
               placeholder="厂区"
               className="factory-select"
-              style={{ width: screens.md ? 180 : 110 }}
               options={factories.map((factory) => ({ value: factory.id, label: factory.name }))}
               onChange={switchFactory}
             />
@@ -154,8 +167,10 @@ const MainLayout = () => {
                 },
               }}
             >
-              <Button type="primary" icon={<UserOutlined />}>
-                {screens.md ? `${user?.username || '用户'}（${roleLabel(user?.role)}）` : (user?.username || '用户')}
+              <Button type="primary" className="user-menu-button" icon={<UserOutlined />}>
+                <span className="user-menu-label">
+                  {screens.md ? `${user?.username || '用户'}（${roleLabel(user?.role)}）` : (user?.username || '用户')}
+                </span>
               </Button>
             </Dropdown>
           </Space>
