@@ -25,6 +25,8 @@ export const endpoints = {
   processes: '/processes',
   process: (id: string) => `/processes/${id}`,
   planProcesses: (planId: string) => `/processes/plan/${planId}`,
+  planProcessInsert: (planId: string) => `/processes/plan/${planId}/insert`,
+  planProcessOrder: (planId: string) => `/processes/plan/${planId}/order`,
   pieceWorks: '/piece-works',
   planPieceWorks: (planId: string) => `/piece-works/plan/${planId}`,
   salaryCalculate: '/salary/calculate',

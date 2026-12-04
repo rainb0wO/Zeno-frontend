@@ -1,0 +1,330 @@
+import { useEffect, useRef, useState } from 'react';
+import { Button, Empty, Form, Input, Modal, Space } from 'antd';
+import { HolderOutlined } from '@ant-design/icons';
+import {
+  PROCESS_DELETE_CONFIRM_MS,
+  confirmReady,
+  confirmSecondsLeft,
+  orderByIds,
+  reorderByDrop,
+  sortProcesses,
+} from '../../domain/processOrder';
+import type { ProcessRecord, ProcessStep } from '../../services/process';
+import './ProcessEditor.css';
+
+export interface ProcessInsertRequest {
+  position: number;
+  name: string;
+  description?: string;
+}
+
+interface ProcessEditorProps {
+  processes: ProcessRecord[];
+  canWrite: boolean;
+  /** 父级右上角「增加工序」每次点击加一，在列表末尾打开插入框。 */
+  appendToken: number;
+  onInsert: (input: ProcessInsertRequest) => Promise<void>;
+  onUpdate: (id: string, input: ProcessStep) => Promise<void>;
+  onDelete: (id: string) => Promise<void>;
+  onReorder: (ids: string[]) => Promise<void>;
+}
+
+const ProcessEditor = ({
+  processes,
+  canWrite,
+  appendToken,
+  onInsert,
+  onUpdate,
+  onDelete,
+  onReorder,
+}: ProcessEditorProps) => {
+  const incoming = sortProcesses(processes);
+  const incomingKey = incoming.map((row) => `${row.id}:${row.sortOrder ?? ''}:${row.name}:${row.description ?? ''}`).join('|');
+  const [insertAt, setInsertAt] = useState<number | null>(null);
+  const [editing, setEditing] = useState<ProcessRecord | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<ProcessRecord | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [dropTargetId, setDropTargetId] = useState<string | null>(null);
+  const [incomingSeen, setIncomingSeen] = useState(incomingKey);
+  const [rows, setRows] = useState(incoming);
+  const dragId = useRef<string | null>(null);
+  const [seenAppend, setSeenAppend] = useState(appendToken);
+  const [insertForm] = Form.useForm<ProcessStep>();
+  const [editForm] = Form.useForm<ProcessStep>();
+
+  if (incomingKey !== incomingSeen) {
+    setIncomingSeen(incomingKey);
+    setRows(incoming);
+  }
+  if (appendToken !== seenAppend) {
+    setSeenAppend(appendToken);
+    if (canWrite && appendToken > 0) setInsertAt(rows.length);
+  }
+
+  const openInsert = (position: number) => {
+    insertForm.resetFields();
+    setInsertAt(position);
+  };
+
+  const submitInsert = async () => {
+    if (insertAt == null) return;
+    const values = await insertForm.validateFields();
+    setSaving(true);
+    try {
+      await onInsert({
+        position: insertAt,
+        name: values.name.trim(),
+        description: values.description?.trim() || undefined,
+      });
+      setInsertAt(null);
+    } catch {
+      // 调用方已经提示错误
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const submitEdit = async () => {
+    if (!editing) return;
+    const values = await editForm.validateFields();
+    setSaving(true);
+    try {
+      await onUpdate(editing.id, {
+        name: values.name.trim(),
+        description: values.description?.trim() || undefined,
+      });
+      setEditing(null);
+    } catch {
+      // 调用方已经提示错误
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const dropOn = async (targetId: string) => {
+    const fromId = dragId.current;
+    dragId.current = null;
+    setDraggingId(null);
+    setDropTargetId(null);
+    if (!canWrite || !fromId) return;
+    const nextIds = reorderByDrop(rows.map((row) => row.id), fromId, targetId);
+    if (!nextIds) return;
+    const previous = rows;
+    setRows(orderByIds(rows, nextIds));
+    try {
+      await onReorder(nextIds);
+    } catch {
+      setRows(previous);
+    }
+  };
+
+  const insertHint = insertAt == null
+    ? ''
+    : rows.length === 0 || insertAt === 0
+      ? '将添加为第 1 道工序'
+      : insertAt >= rows.length
+        ? '将添加到列表末尾'
+        : `将插入为第 ${insertAt + 1} 道工序`;
+
+  return (
+    <div className={canWrite ? 'process-editor' : 'process-editor is-readonly'}>
+      {rows.length === 0 ? (
+        canWrite ? (
+          <button type="button" className="process-slot is-visible" onClick={() => openInsert(0)}>
+            在此增加工序
+          </button>
+        ) : (
+          <Empty description="还没有工序" />
+        )
+      ) : (
+        <div>
+          <div className="process-head">
+            <span>序号</span>
+            {canWrite && <span />}
+            <span>名称</span>
+            <span>说明</span>
+            {canWrite && <span>操作</span>}
+          </div>
+          {rows.map((row, index) => (
+            <div key={row.id}>
+              {canWrite && index > 0 && (
+                <button type="button" className="process-slot" onClick={() => openInsert(index)}>
+                  在此增加工序
+                </button>
+              )}
+              <div
+                className={`process-row${draggingId === row.id ? ' is-dragging' : ''}${dropTargetId === row.id ? ' is-drop-target' : ''}`}
+                draggable={canWrite}
+                onDragStart={(event) => {
+                  if (!canWrite) return;
+                  dragId.current = row.id;
+                  setDraggingId(row.id);
+                  event.dataTransfer?.setData('text/plain', row.id);
+                  if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+                }}
+                onDragEnd={() => {
+                  dragId.current = null;
+                  setDraggingId(null);
+                  setDropTargetId(null);
+                }}
+                onDragOver={(event) => {
+                  if (!canWrite) return;
+                  event.preventDefault();
+                  setDropTargetId(row.id);
+                }}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  void dropOn(row.id);
+                }}
+              >
+                <span className="process-seq" data-testid={`process-seq-${row.id}`}>{index + 1}</span>
+                {canWrite && <HolderOutlined className="process-grip" aria-label="拖动调整顺序" />}
+                <span className="process-name" data-testid="process-name">{row.name}</span>
+                <span className="process-desc">{row.description || '-'}</span>
+                {canWrite && (
+                  <Space>
+                    <Button
+                      size="small"
+                      onClick={() => {
+                        setEditing(row);
+                        editForm.setFieldsValue({ name: row.name, description: row.description });
+                      }}
+                    >
+                      编辑
+                    </Button>
+                    <Button size="small" danger onClick={() => setPendingDelete(row)}>删除</Button>
+                  </Space>
+                )}
+              </div>
+            </div>
+          ))}
+          {canWrite && (
+            <button type="button" className="process-slot" onClick={() => openInsert(rows.length)}>
+              在此增加工序
+            </button>
+          )}
+        </div>
+      )}
+
+      <Modal
+        title="增加工序"
+        open={insertAt != null}
+        onCancel={() => setInsertAt(null)}
+        onOk={submitInsert}
+        confirmLoading={saving}
+        okText="保存"
+        cancelText="取消"
+        destroyOnHidden
+      >
+        <p style={{ marginTop: 0 }}>{insertHint}</p>
+        <Form form={insertForm} layout="vertical" key={insertAt ?? 'new'}>
+          <Form.Item name="name" label="名称" rules={[{ required: true, message: '请输入工序名称' }]}>
+            <Input />
+          </Form.Item>
+          <Form.Item name="description" label="说明">
+            <Input.TextArea rows={3} />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <Modal
+        title="编辑工序"
+        open={!!editing}
+        onCancel={() => setEditing(null)}
+        onOk={submitEdit}
+        confirmLoading={saving}
+        okText="保存"
+        cancelText="取消"
+        destroyOnHidden
+      >
+        <Form form={editForm} layout="vertical">
+          <Form.Item name="name" label="名称" rules={[{ required: true, message: '请输入工序名称' }]}>
+            <Input />
+          </Form.Item>
+          <Form.Item name="description" label="说明">
+            <Input.TextArea rows={3} />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <DeleteProcessConfirm
+        open={!!pendingDelete}
+        processName={pendingDelete?.name || ''}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={async () => {
+          if (!pendingDelete) return;
+          await onDelete(pendingDelete.id);
+          setPendingDelete(null);
+        }}
+      />
+    </div>
+  );
+};
+
+function DeleteProcessConfirm({
+  open,
+  processName,
+  onCancel,
+  onConfirm,
+}: {
+  open: boolean;
+  processName: string;
+  onCancel: () => void;
+  onConfirm: () => Promise<void>;
+}) {
+  const [secondsLeft, setSecondsLeft] = useState(Math.ceil(PROCESS_DELETE_CONFIRM_MS / 1000));
+  const [ready, setReady] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const session = `${open}:${processName}`;
+  const [trackedSession, setTrackedSession] = useState(session);
+  if (session !== trackedSession) {
+    setTrackedSession(session);
+    setSubmitting(false);
+    setReady(false);
+    setSecondsLeft(Math.ceil(PROCESS_DELETE_CONFIRM_MS / 1000));
+  }
+
+  useEffect(() => {
+    if (!open) return;
+    const started = Date.now();
+    const timer = window.setInterval(() => {
+      const elapsed = Date.now() - started;
+      setSecondsLeft(confirmSecondsLeft(elapsed));
+      setReady(confirmReady(elapsed));
+    }, 200);
+    return () => window.clearInterval(timer);
+  }, [open, processName]);
+
+  return (
+    <Modal
+      title="删除工序"
+      open={open}
+      onCancel={onCancel}
+      maskClosable={false}
+      footer={[
+        <Button key="cancel" onClick={onCancel} disabled={submitting}>取消</Button>,
+        <Button
+          key="ok"
+          danger
+          type="primary"
+          disabled={!ready || submitting}
+          loading={submitting}
+          onClick={() => {
+            setSubmitting(true);
+            void onConfirm().catch(() => setSubmitting(false));
+          }}
+        >
+          {ready ? '确认删除' : `确认删除（${secondsLeft} 秒）`}
+        </Button>,
+      ]}
+    >
+      <p>
+        确认后将删除工序「{processName}」，并同时删除这道工序下的全部计件记录。计件记录会一并删除，且无法恢复。
+      </p>
+      {!ready && <p>请等待 {secondsLeft} 秒，然后再点击确认删除。</p>}
+    </Modal>
+  );
+}
+
+export default ProcessEditor;

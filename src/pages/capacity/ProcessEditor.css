@@ -1,0 +1,90 @@
+.process-editor {
+  overflow-x: auto;
+}
+
+.process-head,
+.process-row {
+  display: grid;
+  grid-template-columns: 56px 28px minmax(120px, 1.2fr) minmax(140px, 1.6fr) auto;
+  gap: 8px;
+  align-items: center;
+  min-width: 560px;
+}
+
+.process-editor.is-readonly .process-head,
+.process-editor.is-readonly .process-row {
+  grid-template-columns: 56px minmax(120px, 1.2fr) minmax(140px, 1.6fr);
+}
+
+.process-head {
+  color: rgba(0, 0, 0, 0.45);
+  font-size: 14px;
+  padding: 0 8px 8px;
+}
+
+.process-row {
+  padding: 10px 8px;
+  border: 1px solid #f0f0f0;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.process-row.is-dragging {
+  opacity: 0.55;
+}
+
+.process-row.is-drop-target {
+  border-color: #1677ff;
+}
+
+.process-seq {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.process-name {
+  font-weight: 500;
+}
+
+.process-desc {
+  color: rgba(0, 0, 0, 0.65);
+}
+
+.process-grip {
+  color: rgba(0, 0, 0, 0.45);
+  cursor: grab;
+}
+
+button.process-slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 18px;
+  margin: 2px 0;
+  padding: 0;
+  border: 1px dashed transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: transparent;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1;
+  cursor: pointer;
+}
+
+button.process-slot:hover,
+button.process-slot:focus-visible {
+  height: 32px;
+  color: #1677ff;
+  border-color: #91caff;
+  background: #e6f4ff;
+  outline: none;
+}
+
+button.process-slot.is-visible {
+  height: 40px;
+  color: #1677ff;
+  border-color: #91caff;
+  background: #f0f7ff;
+}
