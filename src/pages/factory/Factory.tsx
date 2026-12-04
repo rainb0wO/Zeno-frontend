@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Alert, Button, Form, Input, Modal, Space, Table, message } from 'antd';
+import { Alert, Button, Form, Input, Modal, Space, message } from 'antd';
+import AppTable from '../../components/AppTable';
 import { useNavigate } from 'react-router-dom';
 import { readErrorMessage } from '../../domain/apiEnvelope';
 import { buildGroupEntryLink } from '../../domain/groupEntry';
@@ -124,7 +125,7 @@ const FactoryPage = () => {
       </div>
       <p style={{ color: '#666' }}>这里只列出你已加入的厂区。切换厂区请用顶栏。</p>
       {error && <Alert title={error} type="error" showIcon style={{ marginBottom: 16 }} />}
-      <Table
+      <AppTable
         rowKey="id"
         loading={loading}
         dataSource={rows}

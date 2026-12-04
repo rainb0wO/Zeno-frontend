@@ -203,9 +203,9 @@ const GroupCapacityEntry = () => {
   };
 
   return (
-    <div style={{ minHeight: '100vh', background: '#f5f5f5', padding: '16px 16px calc(88px + env(safe-area-inset-bottom))' }}>
+    <div style={{ minHeight: '100dvh', background: '#f5f5f5', padding: 'max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) calc(88px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left))' }}>
       <div style={{ maxWidth: 480, margin: '0 auto' }}>
-        <h1 style={{ fontSize: 22, margin: '8px 0' }}>{view?.factoryName || '小组产量'}</h1>
+        <h1 style={{ fontSize: 22, margin: '8px 0', overflowWrap: 'anywhere' }}>{view?.factoryName || '小组产量'}</h1>
         <p style={{ color: '#666', marginTop: 0 }}>填写今天每人的完成数量。请使用员工本人，不要填工号。</p>
         {!token && <Alert title="链接里没有入口令牌，请向管理员要新的群链接" type="error" showIcon />}
         {wechatNotice && <Alert title={wechatNotice} type="warning" showIcon style={{ marginBottom: 12 }} />}
@@ -310,7 +310,7 @@ const GroupCapacityEntry = () => {
               <h2 style={{ fontSize: 16, margin: '4px 0 12px' }}>{selectedGroup.name}</h2>
               {selectedGroup.employees.map((employee) => (
                 <div key={employee.id} style={{ padding: '10px 0', borderTop: '1px solid #f0f0f0' }}>
-                  <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+                  <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
                     <span>
                       <strong style={{ fontSize: 16 }}>{employee.name}</strong>
                       {employee.staffNo && <span style={{ display: 'block', color: '#999', fontSize: 12 }}>工号 {employee.staffNo}</span>}
@@ -338,7 +338,7 @@ const GroupCapacityEntry = () => {
           )}
         </Spin>
       </div>
-      <div style={{ position: 'fixed', left: 0, right: 0, bottom: 0, padding: '12px 16px calc(12px + env(safe-area-inset-bottom))', background: '#fff', boxShadow: '0 -2px 8px rgba(0,0,0,0.06)' }}>
+      <div style={{ position: 'fixed', left: 0, right: 0, bottom: 0, padding: '12px max(16px, env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left))', background: '#fff', boxShadow: '0 -2px 8px rgba(0,0,0,0.06)' }}>
         <div style={{ maxWidth: 480, margin: '0 auto' }}>
           <Button type="primary" block size="large" loading={saving} disabled={!token || !view?.editable} onClick={save}>
             保存今日产量

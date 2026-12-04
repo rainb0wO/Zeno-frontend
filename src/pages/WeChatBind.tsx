@@ -56,7 +56,7 @@ const WeChatBind = () => {
   };
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f0f2f5', padding: 16 }}>
+    <div className="auth-screen">
       <Card title="绑定微信" style={{ width: 420, maxWidth: '100%' }}>
         <p style={{ color: '#666' }}>这个微信还没有绑定账号。绑定凭证 {BIND_TICKET_SECONDS / 60} 分钟内有效，且只能使用一次。</p>
         {!bindTicket && <Alert title="缺少绑定凭证，请重新从微信登录" type="error" showIcon style={{ marginBottom: 16 }} />}

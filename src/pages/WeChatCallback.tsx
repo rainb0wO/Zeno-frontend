@@ -52,7 +52,7 @@ const WeChatCallback = () => {
   }, [code, navigate, setToken, setUser]);
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+    <div className="auth-screen">
       {error ? (
         <Alert
           type="error"

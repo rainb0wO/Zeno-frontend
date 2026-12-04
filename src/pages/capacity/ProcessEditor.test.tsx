@@ -44,20 +44,53 @@ describe('ProcessEditor', () => {
     vi.useRealTimers();
   });
 
-  it('shows sequence numbers and insert hints between rows, after the last row, and on an empty list', () => {
+  it('shows sequence numbers and insert hints before the first row, between rows, after the last row, and on an empty list', () => {
     renderEditor();
     expect(screen.getByTestId('process-seq-a')).toHaveTextContent('1');
     expect(screen.getByTestId('process-seq-b')).toHaveTextContent('2');
     expect(screen.getByTestId('process-seq-c')).toHaveTextContent('3');
 
     const slots = screen.getAllByRole('button', { name: '在此增加工序' });
-    expect(slots).toHaveLength(3);
+    expect(slots).toHaveLength(4);
     fireEvent.click(slots[0]);
+    expect(screen.getByText('将添加为第 1 道工序')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /取\s*消/ }));
+
+    fireEvent.click(screen.getAllByRole('button', { name: '在此增加工序' })[1]);
     expect(screen.getByText('将插入为第 2 道工序')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /取\s*消/ }));
 
-    fireEvent.click(screen.getAllByRole('button', { name: '在此增加工序' })[2]);
+    fireEvent.click(screen.getAllByRole('button', { name: '在此增加工序' })[3]);
     expect(screen.getByText('将添加到列表末尾')).toBeInTheDocument();
+  });
+
+  it('inserts before the first process from the top slot', async () => {
+    const user = userEvent.setup();
+    const { onInsert } = renderEditor();
+    await user.click(screen.getAllByRole('button', { name: '在此增加工序' })[0]);
+    expect(screen.getByText('将添加为第 1 道工序')).toBeInTheDocument();
+    await user.type(screen.getByLabelText('名称'), '预缩');
+    await user.click(screen.getByRole('button', { name: /保\s*存/ }));
+    await waitFor(() => {
+      expect(onInsert).toHaveBeenCalledWith({ position: 0, name: '预缩', description: undefined });
+    });
+  });
+
+  it('reorders with up and down buttons for touch screens', async () => {
+    const user = userEvent.setup();
+    const { onReorder } = renderEditor();
+    expect(screen.getByRole('button', { name: '上移裁剪' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '下移整烫' })).toBeDisabled();
+
+    await user.click(screen.getByRole('button', { name: '下移裁剪' }));
+    expect(screen.getAllByTestId('process-name').map((node) => node.textContent)).toEqual(['缝制', '裁剪', '整烫']);
+    expect(screen.getByTestId('process-seq-a')).toHaveTextContent('2');
+    expect(screen.getByTestId('process-seq-b')).toHaveTextContent('1');
+    expect(onReorder).toHaveBeenCalledWith(['b', 'a', 'c']);
+
+    await user.click(screen.getByRole('button', { name: '上移整烫' }));
+    expect(screen.getAllByTestId('process-name').map((node) => node.textContent)).toEqual(['缝制', '整烫', '裁剪']);
+    expect(onReorder).toHaveBeenLastCalledWith(['b', 'c', 'a']);
   });
 
   it('shows a visible insert hint when the list is empty', () => {

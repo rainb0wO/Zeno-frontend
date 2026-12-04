@@ -33,7 +33,7 @@
 
 button.plan-open {
   margin: 0;
-  padding: 0;
+  padding: 4px 0;
   border: none;
   border-radius: 0;
   background: transparent;
@@ -43,6 +43,7 @@ button.plan-open {
   line-height: 1.4;
   cursor: pointer;
   text-align: left;
+  overflow-wrap: anywhere;
 }
 
 button.plan-open:hover {
@@ -75,4 +76,23 @@ button.plan-open:hover {
 
 .process-progress-name {
   margin-bottom: 4px;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 767px) {
+  .plan-card {
+    padding: 12px;
+  }
+
+  button.plan-open {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .plan-meta {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
 }

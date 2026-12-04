@@ -1,10 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Button, Empty, Form, Input, InputNumber, Modal, Select, Space, Table, message } from 'antd';
+import { Alert, Button, Empty, Form, Input, InputNumber, Modal, Select, Space, message } from 'antd';
+import AppTable from '../../components/AppTable';
 import { readErrorMessage } from '../../domain/apiEnvelope';
 import { useAccess } from '../../hooks/useAccess';
 import { departmentApi, type Department } from '../../services/department';
 import { personnelApi, type Employee, type EmployeeInput } from '../../services/personnel';
 import { useFactoryStore } from '../../stores/factoryStore';
+
+function salaryLabel(value?: string | null) {
+  if (value === 'PIECE') return '计件';
+  if (value === 'TIME') return '计时';
+  if (value === 'FIXED') return '固定';
+  return value || '-';
+}
 
 function flatten(nodes: Department[]): Department[] {
   return nodes.flatMap((node) => [node, ...(node.children ? flatten(node.children) : [])]);
@@ -74,7 +82,7 @@ const PersonnelPage = () => {
         {canWriteEmployee && <Button type="primary" onClick={() => { setEditing(null); form.resetFields(); setOpen(true); }}>新建员工</Button>}
       </div>
       {error && <Alert title={error} type="error" showIcon style={{ marginBottom: 16 }} />}
-      <Table
+      <AppTable
         rowKey="id"
         loading={loading}
         dataSource={rows}
@@ -85,11 +93,11 @@ const PersonnelPage = () => {
           { title: '工号', dataIndex: 'employeeId', render: (value) => value || '-' },
           { title: '部门', render: (_, row) => departments.find((item) => item.id === row.departmentId)?.name || '-' },
           { title: '岗位', dataIndex: 'position', render: (value) => value || '-' },
-          { title: '薪资类型', dataIndex: 'salaryType', render: (value) => value || '-' },
+          { title: '薪资类型', dataIndex: 'salaryType', render: (value) => salaryLabel(value) },
           {
             title: '操作',
             render: (_, row) => (canWriteEmployee || canDeleteEmployee) && (
-              <Space>
+              <Space wrap>
                 {canWriteEmployee && <Button size="small" onClick={() => {
                   setEditing(row);
                   form.setFieldsValue({

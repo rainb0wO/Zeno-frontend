@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Button, Empty, Form, Input, Modal, Select, Space, Table, message } from 'antd';
+import { Alert, Button, Empty, Form, Input, Modal, Select, Space, message } from 'antd';
+import AppTable from '../../components/AppTable';
 import { readErrorMessage } from '../../domain/apiEnvelope';
 import { useAccess } from '../../hooks/useAccess';
 import { departmentApi, type Department } from '../../services/department';
@@ -12,8 +13,9 @@ interface FlatDepartment extends Department {
 function flatten(nodes: Department[], depth = 0): FlatDepartment[] {
   const rows: FlatDepartment[] = [];
   nodes.forEach((node) => {
-    rows.push({ ...node, depth });
-    if (node.children?.length) rows.push(...flatten(node.children, depth + 1));
+    const { children, ...rest } = node;
+    rows.push({ ...rest, depth });
+    if (children?.length) rows.push(...flatten(children, depth + 1));
   });
   return rows;
 }
@@ -86,7 +88,7 @@ const DepartmentPage = () => {
         )}
       </div>
       {error && <Alert title={error} type="error" showIcon style={{ marginBottom: 16 }} />}
-      <Table
+      <AppTable
         rowKey="id"
         loading={loading}
         dataSource={flat}
@@ -102,7 +104,7 @@ const DepartmentPage = () => {
           {
             title: '操作',
             render: (_, row) => canWriteDepartment && (
-              <Space>
+              <Space wrap>
                 <Button size="small" onClick={() => { setEditing(row); form.setFieldsValue({ name: row.name, parentId: row.parentId || undefined }); setOpen(true); }}>编辑</Button>
                 <Button
                   size="small"
