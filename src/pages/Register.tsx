@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Alert, Button, Card, Form, Input, message } from 'antd';
+import { Alert, Button, Form, Input, message } from 'antd';
 import { BankOutlined, LockOutlined, PhoneOutlined, UserOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
+import { AuthCard } from '../components/AuthCard';
 import { readErrorMessage } from '../domain/apiEnvelope';
 import { authApi } from '../services/auth';
 import { useUserStore } from '../stores/userStore';
@@ -44,8 +45,7 @@ const Register = () => {
   };
 
   return (
-    <div className="auth-screen">
-      <Card title="注册厂区管理员" style={{ width: 420, maxWidth: '100%' }}>
+    <AuthCard heading="注册厂区管理员">
         <Form layout="vertical" onFinish={onFinish} requiredMark={false}>
           <Form.Item name="factoryName" label="厂区名称" rules={[{ required: true, message: '请输入厂区名称' }]}>
             <Input prefix={<BankOutlined />} placeholder="例如：城东制衣一厂" size="large" />
@@ -99,8 +99,7 @@ const Register = () => {
         <div style={{ marginTop: 16, textAlign: 'center' }}>
           已有账号？ <Button type="link" onClick={() => navigate('/login')}>返回登录</Button>
         </div>
-      </Card>
-    </div>
+    </AuthCard>
   );
 };
 

@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Alert, Button, Card } from 'antd';
+import { Alert, Button } from 'antd';
 import { useSearchParams } from 'react-router-dom';
+import { AuthCard } from '../components/AuthCard';
 import { readErrorMessage } from '../domain/apiEnvelope';
 import { prepareWeChatLogin, redirectToWeChat, rememberInviteToken } from '../services/wechatAuth';
 
@@ -33,15 +34,13 @@ const JoinFactory = () => {
   };
 
   return (
-    <div className="auth-screen">
-      <Card title="加入厂区" style={{ width: 420, maxWidth: '100%' }}>
+    <AuthCard heading="加入厂区">
         <p>管理员邀请你加入厂区。微信授权后，如果还没有账号，可以用这张邀请加入；如果已有账号，再输入密码完成绑定。</p>
         {error && <Alert title={error} type="error" showIcon style={{ marginBottom: 16 }} />}
         <Button type="primary" block size="large" disabled={!inviteToken} loading={loading} onClick={start}>
           使用微信继续
         </Button>
-      </Card>
-    </div>
+    </AuthCard>
   );
 };
 

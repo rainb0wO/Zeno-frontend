@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Alert, Button, Card, Form, Input, message } from 'antd';
+import { Alert, Button, Form, Input, message } from 'antd';
 import { LockOutlined, UserOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
+import { AuthCard } from '../components/AuthCard';
 import WeChatLoginEntry from '../components/WeChatLoginEntry';
 import { readErrorMessage } from '../domain/apiEnvelope';
 import { authApi } from '../services/auth';
@@ -54,8 +55,7 @@ const Login = () => {
   };
 
   return (
-    <div className="auth-screen">
-      <Card title="Zeno 生产辅助管理平台" style={{ width: 380, maxWidth: '100%' }}>
+    <AuthCard width={380}>
         <Form layout="vertical" onFinish={onFinish} requiredMark={false}>
           <Form.Item
             name="account"
@@ -82,8 +82,7 @@ const Login = () => {
         <div style={{ marginTop: 16, textAlign: 'center' }}>
           还没有厂区？ <Button type="link" onClick={() => navigate('/register')}>注册并创建厂区</Button>
         </div>
-      </Card>
-    </div>
+    </AuthCard>
   );
 };
 

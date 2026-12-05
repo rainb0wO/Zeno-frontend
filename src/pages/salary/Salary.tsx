@@ -48,7 +48,7 @@ const SalaryPage = () => {
   return (
     <div className="page-container">
       <div className="page-header"><h1>月工资</h1></div>
-      <p style={{ color: '#666' }}>按员工主键和月份计算，金额取计件工资 piecePay。</p>
+      <p style={{ color: '#737373' }}>按员工主键和月份计算，金额取计件工资 piecePay。</p>
       {error && <Alert title={error} type="error" showIcon style={{ marginBottom: 16 }} />}
       <Card>
         <Form form={form} layout="vertical" onFinish={submit} initialValues={{ month: dayjs() }}>

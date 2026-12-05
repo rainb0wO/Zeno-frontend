@@ -203,10 +203,10 @@ const GroupCapacityEntry = () => {
   };
 
   return (
-    <div style={{ minHeight: '100dvh', background: '#f5f5f5', padding: 'max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) calc(88px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left))' }}>
+    <div style={{ minHeight: '100dvh', background: '#F5F5F5', padding: 'max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) calc(88px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left))' }}>
       <div style={{ maxWidth: 480, margin: '0 auto' }}>
         <h1 style={{ fontSize: 22, margin: '8px 0', overflowWrap: 'anywhere' }}>{view?.factoryName || '小组产量'}</h1>
-        <p style={{ color: '#666', marginTop: 0 }}>填写今天每人的完成数量。请使用员工本人，不要填工号。</p>
+        <p style={{ color: '#737373', marginTop: 0 }}>填写今天每人的完成数量。请使用员工本人，不要填工号。</p>
         {!token && <Alert title="链接里没有入口令牌，请向管理员要新的群链接" type="error" showIcon />}
         {wechatNotice && <Alert title={wechatNotice} type="warning" showIcon style={{ marginBottom: 12 }} />}
         {bindNotice && <Alert title={bindNotice} type="info" showIcon style={{ marginBottom: 12 }} />}
@@ -248,7 +248,7 @@ const GroupCapacityEntry = () => {
         <Card title="AI 小助手（只查数，不录入）" size="small" style={{ marginBottom: 12 }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 8, maxHeight: 240, overflowY: 'auto' }}>
             {chatMessages.length === 0 && (
-              <div style={{ color: '#999' }}>可以问：今天一组做了多少、谁还没填、昨天一组做了多少。</div>
+              <div style={{ color: '#737373' }}>可以问：今天一组做了多少、谁还没填、昨天一组做了多少。</div>
             )}
             {chatMessages.map((item, index) => (
               <div key={index}>
@@ -256,7 +256,7 @@ const GroupCapacityEntry = () => {
                   <span
                     style={{
                       display: 'inline-block',
-                      background: item.role === 'user' ? '#e6f4ff' : '#f5f5f5',
+                      background: item.role === 'user' ? 'rgba(15, 118, 110, 0.12)' : '#F5F5F5',
                       borderRadius: 8,
                       padding: '6px 10px',
                       maxWidth: '90%',
@@ -313,7 +313,7 @@ const GroupCapacityEntry = () => {
                   <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
                     <span>
                       <strong style={{ fontSize: 16 }}>{employee.name}</strong>
-                      {employee.staffNo && <span style={{ display: 'block', color: '#999', fontSize: 12 }}>工号 {employee.staffNo}</span>}
+                      {employee.staffNo && <span style={{ display: 'block', color: '#737373', fontSize: 12 }}>工号 {employee.staffNo}</span>}
                     </span>
                     <InputNumber
                       min={0}

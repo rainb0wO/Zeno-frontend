@@ -71,7 +71,7 @@ const PersonalSettings = () => {
   return (
     <div className="page-container">
       <div className="page-header"><h1>个人设置</h1></div>
-      <p style={{ color: '#666' }}>
+      <p style={{ color: '#737373' }}>
         {inWeChat ? '当前在微信里打开，适合绑定公众号。' : '当前在电脑浏览器，适合扫码绑定开放平台。'}
         绑定会带着登录凭证跳去微信授权。
       </p>

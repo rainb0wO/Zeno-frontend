@@ -1,5 +1,5 @@
 .board-lead {
-  color: #666;
+  color: var(--brand-text-secondary);
   margin-top: 0;
 }
 
@@ -37,7 +37,7 @@ button.plan-open {
   border: none;
   border-radius: 0;
   background: transparent;
-  color: #1677ff;
+  color: var(--brand-teal);
   font-size: 16px;
   font-weight: 600;
   line-height: 1.4;
@@ -47,7 +47,7 @@ button.plan-open {
 }
 
 button.plan-open:hover {
-  color: #4096ff;
+  color: var(--brand-teal-hover);
   border-color: transparent;
 }
 
