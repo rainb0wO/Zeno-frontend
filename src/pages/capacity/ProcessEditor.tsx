@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button, Empty, Form, Input, Modal } from 'antd';
 import { HolderOutlined } from '@ant-design/icons';
+import { readErrorMessage } from '../../domain/apiEnvelope';
 import {
   PROCESS_DELETE_CONFIRM_MS,
   confirmReady,
@@ -9,6 +10,13 @@ import {
   reorderByDrop,
   sortProcesses,
 } from '../../domain/processOrder';
+import {
+  UNIT_PRICE_MESSAGE,
+  formatUnitPrice,
+  unitPriceError,
+  unitPriceForCreate,
+  unitPricePatch,
+} from '../../domain/unitPrice';
 import type { ProcessRecord, ProcessStep } from '../../services/process';
 import './ProcessEditor.css';
 
@@ -16,7 +24,21 @@ export interface ProcessInsertRequest {
   position: number;
   name: string;
   description?: string;
+  unitPrice?: number;
 }
+
+interface ProcessFormValues {
+  name: string;
+  description?: string;
+  unitPrice?: string;
+}
+
+const unitPriceFieldRule = {
+  validator: async (_rule: unknown, value: unknown) => {
+    const text = unitPriceError(value);
+    if (text) throw new Error(text);
+  },
+};
 
 interface ProcessEditorProps {
   processes: ProcessRecord[];
@@ -56,7 +78,7 @@ const ProcessEditor = ({
   onReorder,
 }: ProcessEditorProps) => {
   const incoming = sortProcesses(processes);
-  const incomingKey = incoming.map((row) => `${row.id}:${row.sortOrder ?? ''}:${row.name}:${row.description ?? ''}`).join('|');
+  const incomingKey = incoming.map((row) => `${row.id}:${row.sortOrder ?? ''}:${row.name}:${row.description ?? ''}:${row.unitPrice ?? ''}`).join('|');
   const [insertAt, setInsertAt] = useState<number | null>(null);
   const [editing, setEditing] = useState<ProcessRecord | null>(null);
   const [pendingDelete, setPendingDelete] = useState<ProcessRecord | null>(null);
@@ -68,8 +90,8 @@ const ProcessEditor = ({
   const dragId = useRef<string | null>(null);
   const allowRowDrag = useAllowRowDrag();
   const [seenAppend, setSeenAppend] = useState(appendToken);
-  const [insertForm] = Form.useForm<ProcessStep>();
-  const [editForm] = Form.useForm<ProcessStep>();
+  const [insertForm] = Form.useForm<ProcessFormValues>();
+  const [editForm] = Form.useForm<ProcessFormValues>();
 
   if (incomingKey !== incomingSeen) {
     setIncomingSeen(incomingKey);
@@ -87,17 +109,26 @@ const ProcessEditor = ({
 
   const submitInsert = async () => {
     if (insertAt == null) return;
-    const values = await insertForm.validateFields();
+    let values: ProcessFormValues;
+    try {
+      values = await insertForm.validateFields();
+    } catch {
+      return;
+    }
+    const unitPrice = unitPriceForCreate(values.unitPrice);
     setSaving(true);
     try {
       await onInsert({
         position: insertAt,
         name: values.name.trim(),
         description: values.description?.trim() || undefined,
+        ...(unitPrice !== undefined ? { unitPrice } : {}),
       });
       setInsertAt(null);
-    } catch {
-      // 调用方已经提示错误
+    } catch (err) {
+      if (readErrorMessage(err, '') === UNIT_PRICE_MESSAGE) {
+        insertForm.setFields([{ name: 'unitPrice', errors: [UNIT_PRICE_MESSAGE] }]);
+      }
     } finally {
       setSaving(false);
     }
@@ -105,16 +136,26 @@ const ProcessEditor = ({
 
   const submitEdit = async () => {
     if (!editing) return;
-    const values = await editForm.validateFields();
+    let values: ProcessFormValues;
+    try {
+      values = await editForm.validateFields();
+    } catch {
+      return;
+    }
+    const unitPrice = unitPricePatch(editing.unitPrice ?? 0, values.unitPrice);
+    const input: ProcessStep = {
+      name: values.name.trim(),
+      description: values.description?.trim() || undefined,
+    };
+    if (unitPrice !== undefined) input.unitPrice = unitPrice;
     setSaving(true);
     try {
-      await onUpdate(editing.id, {
-        name: values.name.trim(),
-        description: values.description?.trim() || undefined,
-      });
+      await onUpdate(editing.id, input);
       setEditing(null);
-    } catch {
-      // 调用方已经提示错误
+    } catch (err) {
+      if (readErrorMessage(err, '') === UNIT_PRICE_MESSAGE) {
+        editForm.setFields([{ name: 'unitPrice', errors: [UNIT_PRICE_MESSAGE] }]);
+      }
     } finally {
       setSaving(false);
     }
@@ -171,6 +212,7 @@ const ProcessEditor = ({
             <span>序号</span>
             {canWrite && <span />}
             <span>名称</span>
+            <span>单价</span>
             <span>说明</span>
             {canWrite && <span>操作</span>}
           </div>
@@ -209,6 +251,10 @@ const ProcessEditor = ({
                 <span className="process-seq" data-testid={`process-seq-${row.id}`}>{index + 1}</span>
                 {canWrite && <HolderOutlined className="process-grip" aria-label="拖动调整顺序" />}
                 <span className="process-name" data-testid="process-name">{row.name}</span>
+                <span className="process-price" data-testid={`process-price-${row.id}`}>
+                  <span className="process-price-label">单价</span>
+                  <span>{formatUnitPrice(row.unitPrice)} 元</span>
+                </span>
                 <span className="process-desc">{row.description || '-'}</span>
                 {canWrite && (
                   <div className="process-actions">
@@ -217,7 +263,11 @@ const ProcessEditor = ({
                     <Button
                       onClick={() => {
                         setEditing(row);
-                        editForm.setFieldsValue({ name: row.name, description: row.description });
+                        editForm.setFieldsValue({
+                          name: row.name,
+                          description: row.description,
+                          unitPrice: formatUnitPrice(row.unitPrice),
+                        });
                       }}
                     >
                       编辑
@@ -247,9 +297,17 @@ const ProcessEditor = ({
         destroyOnHidden
       >
         <p style={{ marginTop: 0 }}>{insertHint}</p>
-        <Form form={insertForm} layout="vertical" key={insertAt ?? 'new'}>
+        <Form form={insertForm} className="process-form" layout="vertical" key={insertAt ?? 'new'}>
           <Form.Item name="name" label="名称" rules={[{ required: true, message: '请输入工序名称' }]}>
             <Input />
+          </Form.Item>
+          <Form.Item
+            name="unitPrice"
+            label="单价"
+            extra="单位：元。不填则为 0。"
+            rules={[unitPriceFieldRule]}
+          >
+            <Input inputMode="decimal" autoComplete="off" placeholder="0.00" suffix="元" />
           </Form.Item>
           <Form.Item name="description" label="说明">
             <Input.TextArea rows={3} />
@@ -267,9 +325,17 @@ const ProcessEditor = ({
         cancelText="取消"
         destroyOnHidden
       >
-        <Form form={editForm} layout="vertical">
+        <Form form={editForm} className="process-form" layout="vertical">
           <Form.Item name="name" label="名称" rules={[{ required: true, message: '请输入工序名称' }]}>
             <Input />
+          </Form.Item>
+          <Form.Item
+            name="unitPrice"
+            label="单价"
+            extra="单位：元。留空则不修改，填 0 表示 0 元。"
+            rules={[unitPriceFieldRule]}
+          >
+            <Input inputMode="decimal" autoComplete="off" placeholder="0.00" suffix="元" />
           </Form.Item>
           <Form.Item name="description" label="说明">
             <Input.TextArea rows={3} />

@@ -225,7 +225,7 @@ const CapacityDetail = () => {
           type="info"
           showIcon
           style={{ marginBottom: 16 }}
-          title="只用于第一稿。计划里一旦已有工序，就不能再用生成结果整表覆盖。"
+          title="只用于第一稿。计划里一旦已有工序，就不能再用生成结果整表覆盖。工序模板不含单价，保存后每道工序单价为 0 元，请在这张计划的工序里填写。"
         />
         <Form form={generateForm} layout="vertical">
           <Form.Item name="clothingType" label="服装类型" rules={[{ required: true, message: '请填写服装类型' }]}><Input /></Form.Item>
@@ -245,6 +245,7 @@ const CapacityDetail = () => {
             columns={[
               { title: '序号', render: (_, __, index) => index + 1 },
               { title: '工序', dataIndex: 'name' },
+              { title: '单价', render: () => '0.00 元' },
               { title: '说明', dataIndex: 'description', render: (value) => value || '-' },
             ]}
           />
