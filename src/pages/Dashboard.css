@@ -3,6 +3,31 @@
   margin-top: 0;
 }
 
+/* 四张指标卡同一行等分。minmax(0, 1fr) 避免长标题把某一列撑宽。 */
+.board-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  align-items: stretch;
+}
+
+.board-stats > .ant-card {
+  height: 100%;
+  min-width: 0;
+}
+
+@media (max-width: 991px) {
+  .board-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 575px) {
+  .board-stats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .board-note {
   margin-top: 8px;
   color: rgba(0, 0, 0, 0.45);

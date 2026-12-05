@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Button, Card, Col, Empty, Progress, Row, Space, Spin, Statistic, Tag } from 'antd';
+import { Alert, Button, Card, Empty, Progress, Space, Spin, Statistic, Tag } from 'antd';
 import { useNavigate } from 'react-router-dom';
 import {
   boardView,
@@ -156,32 +156,24 @@ const Dashboard = () => {
       </p>
       {error && <Alert title={error} type="error" showIcon style={{ marginBottom: 16 }} />}
       <Spin spinning={loading}>
-        <Row gutter={[16, 16]}>
-          <Col xs={24} sm={12} lg={6}>
-            <Card>
-              <Statistic title="进行中" value={view.inProgressCount} />
-              {view.inProgressPartial && <div className="board-note">未返回进行中总数，按已返回计划计数</div>}
-            </Card>
-          </Col>
-          <Col xs={24} sm={12} lg={6}>
-            <Card>
-              <Statistic title="今日产量" value={view.todayOutput} />
-            </Card>
-          </Col>
-          <Col xs={24} sm={12} lg={6}>
-            <Card>
-              <Statistic title="累计完成 / 在产目标" value={completionText} />
-              {view.completedQty == null && <div className="board-note">累计完成量需看板接口返回</div>}
-              {view.completionPartial && <div className="board-note">以上为已返回计划的合计</div>}
-            </Card>
-          </Col>
-          <Col xs={24} sm={12} lg={6}>
-            <Card>
-              <Statistic title="延期" value={countText(view.delayedCount)} />
-              <Statistic title="即将到期" value={countText(view.dueSoonCount)} style={{ marginTop: 12 }} />
-            </Card>
-          </Col>
-        </Row>
+        <section className="board-stats" aria-label="生产指标">
+          <Card>
+            <Statistic title="进行中" value={view.inProgressCount} />
+            {view.inProgressPartial && <div className="board-note">未返回进行中总数，按已返回计划计数</div>}
+          </Card>
+          <Card>
+            <Statistic title="今日产量" value={view.todayOutput} />
+          </Card>
+          <Card>
+            <Statistic title="累计完成 / 在产目标" value={completionText} />
+            {view.completedQty == null && <div className="board-note">累计完成量需看板接口返回</div>}
+            {view.completionPartial && <div className="board-note">以上为已返回计划的合计</div>}
+          </Card>
+          <Card>
+            <Statistic title="延期" value={countText(view.delayedCount)} />
+            <Statistic title="即将到期" value={countText(view.dueSoonCount)} style={{ marginTop: 12 }} />
+          </Card>
+        </section>
         <Card title="计划进度" style={{ marginTop: 16 }} extra={<Button type="link" onClick={() => navigate('/capacity')}>全部计划</Button>}>
           {data.capacityPlans.length === 0 ? (
             <Empty description="当前没有进行中的计划" />

@@ -1,4 +1,7 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { App as AntdApp, ConfigProvider } from 'antd';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -6,6 +9,7 @@ import { useFactoryStore } from '../stores/factoryStore';
 import Dashboard from './Dashboard';
 
 const overview = vi.hoisted(() => vi.fn());
+const dashboardCss = readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'Dashboard.css'), 'utf8');
 
 vi.mock('../services/dashboard', () => ({
   dashboardApi: {
@@ -76,6 +80,14 @@ describe('生产看板', () => {
     expect(screen.getByText('180 / 260')).toBeInTheDocument();
     expect(screen.getAllByText('延期').length).toBeGreaterThan(0);
     expect(screen.getAllByText('即将到期').length).toBeGreaterThan(0);
+
+    const stats = screen.getByRole('region', { name: '生产指标' });
+    const cards = Array.from(stats.children).filter((node) => node.classList.contains('ant-card'));
+    expect(cards).toHaveLength(4);
+    expect(within(stats).getByText('累计完成 / 在产目标')).toBeInTheDocument();
+    expect(within(stats).getByText('即将到期')).toBeInTheDocument();
+    expect(dashboardCss).toContain('grid-template-columns: repeat(4, minmax(0, 1fr))');
+    expect(dashboardCss).toContain('height: 100%');
     expect(screen.getByText('圆领T恤')).toBeInTheDocument();
     expect(screen.getByText('衬衫')).toBeInTheDocument();
     expect(screen.getByText('外套')).toBeInTheDocument();
