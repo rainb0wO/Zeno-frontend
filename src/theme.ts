@@ -13,11 +13,14 @@ export const brand = {
   canvas: '#F5F5F5',
 } as const;
 
-/** 深色导航的选中与悬停。只稀释品牌青绿，不另起一套色。 */
+/** 浅色导航。底与页面白一致，选中只稀释品牌青绿并配左侧强调条，悬停用画布灰。 */
 export const navTone = {
-  selectedBg: 'rgba(15, 118, 110, 0.18)',
-  selectedHoverBg: 'rgba(15, 118, 110, 0.26)',
-  hoverBg: 'rgba(245, 245, 245, 0.06)',
+  bg: brand.bg,
+  selectedBg: 'rgba(15, 118, 110, 0.12)',
+  selectedHoverBg: 'rgba(15, 118, 110, 0.18)',
+  hoverBg: brand.canvas,
+  activeBg: 'rgba(17, 17, 17, 0.06)',
+  line: 'rgba(17, 17, 17, 0.08)',
 } as const;
 
 export const appTheme: ThemeConfig = {
@@ -34,27 +37,28 @@ export const appTheme: ThemeConfig = {
   },
   components: {
     Layout: {
-      siderBg: brand.dark,
+      siderBg: navTone.bg,
+      lightSiderBg: navTone.bg,
       headerBg: brand.bg,
       headerColor: brand.text,
       bodyBg: brand.canvas,
-      triggerBg: brand.dark,
-      triggerColor: brand.darkText,
+      triggerBg: navTone.bg,
+      lightTriggerBg: navTone.bg,
+      triggerColor: brand.text,
+      lightTriggerColor: brand.text,
     },
     Menu: {
-      darkItemBg: brand.dark,
-      darkSubMenuItemBg: brand.dark,
-      darkPopupBg: brand.dark,
-      darkItemColor: brand.darkTextSecondary,
-      darkItemHoverColor: brand.darkText,
-      darkItemSelectedColor: brand.darkText,
-      darkItemSelectedBg: navTone.selectedBg,
-      darkItemHoverBg: navTone.hoverBg,
-      itemColor: brand.text,
-      itemHoverColor: brand.teal,
+      itemBg: navTone.bg,
+      subMenuItemBg: navTone.bg,
+      popupBg: navTone.bg,
+      itemColor: brand.textSecondary,
+      itemHoverColor: brand.text,
       itemSelectedColor: brand.teal,
-      itemSelectedBg: 'rgba(15, 118, 110, 0.12)',
-      itemHoverBg: 'rgba(15, 118, 110, 0.08)',
+      itemSelectedBg: navTone.selectedBg,
+      itemHoverBg: navTone.hoverBg,
+      itemActiveBg: navTone.activeBg,
+      activeBarWidth: 0,
+      activeBarBorderWidth: 0,
     },
   },
 };

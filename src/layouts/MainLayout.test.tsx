@@ -90,7 +90,14 @@ describe('MainLayout 侧栏', () => {
     expect(items.map((item) => item.textContent?.replace(/\s/g, ''))).toEqual(menuLabels);
     expect(screen.getByRole('menuitem', { name: '生产计划' })).toHaveClass('ant-menu-item-selected');
     expect(screen.queryByRole('menuitem', { name: '设置' })).not.toBeInTheDocument();
-    expect(document.querySelector('.main-sider')).toBeTruthy();
+    const sider = document.querySelector('.main-sider');
+    expect(sider).toBeTruthy();
+    expect(sider).toHaveClass('ant-layout-sider-light');
+    expect(sider).not.toHaveClass('ant-layout-sider-dark');
+    const menu = document.querySelector('.main-menu');
+    expect(menu).toHaveClass('ant-menu-light');
+    expect(menu).not.toHaveClass('ant-menu-dark');
+    expect(sider?.querySelector('.brand-lockup img')).toHaveAttribute('src', '/brand/lockup-light/lockup.png');
   });
 
   it('点击菜单进入原来的页面', async () => {
@@ -102,13 +109,40 @@ describe('MainLayout 侧栏', () => {
     expect(screen.getByRole('menuitem', { name: '厂区' })).toHaveClass('ant-menu-item-selected');
   });
 
-  it('选中态用淡青绿，而不是整块品牌色', () => {
+  it('收起后使用浅底上的深色图标', async () => {
+    const user = userEvent.setup();
+    renderAt('/dashboard');
+
+    await user.click(await screen.findByRole('button', { name: '收起侧栏' }));
+    expect(document.querySelector('.main-sider .brand-mark')).toHaveAttribute('src', '/brand/icon/icon.png');
+  });
+
+  it('侧栏是浅色底，文字用深色，选中是淡青绿而不是整块品牌色', () => {
     const css = readFileSync(join(process.cwd(), 'src/layouts/MainLayout.css'), 'utf8');
-    expect(appTheme.components?.Menu?.darkItemSelectedBg).toBe(navTone.selectedBg);
-    expect(appTheme.components?.Menu?.darkItemHoverBg).toBe(navTone.hoverBg);
+    expect(navTone.bg).toBe(brand.bg);
+    expect(navTone.hoverBg).toBe(brand.canvas);
+    expect(appTheme.components?.Layout?.siderBg).toBe(brand.bg);
+    expect(appTheme.components?.Layout?.lightSiderBg).toBe(brand.bg);
+    expect(appTheme.components?.Layout?.siderBg).not.toBe(brand.dark);
+    expect(appTheme.components?.Menu?.itemColor).toBe(brand.textSecondary);
+    expect(appTheme.components?.Menu?.itemHoverColor).toBe(brand.text);
+    expect(appTheme.components?.Menu?.itemSelectedColor).toBe(brand.teal);
+    expect(appTheme.components?.Menu?.itemSelectedBg).toBe(navTone.selectedBg);
+    expect(appTheme.components?.Menu?.itemHoverBg).toBe(navTone.hoverBg);
+    expect(appTheme.components?.Menu?.itemActiveBg).toBe(navTone.activeBg);
     expect(navTone.selectedBg).not.toBe(brand.teal);
+    expect(navTone.selectedBg).toContain('15, 118, 110');
     expect(css).toContain(navTone.selectedBg);
+    expect(css).toContain(navTone.selectedHoverBg);
     expect(css).toContain(navTone.hoverBg);
+    expect(css).toContain(navTone.activeBg);
+    expect(css).toContain(navTone.line);
+    expect(css).toContain('var(--brand-bg)');
+    expect(css).toContain('var(--brand-text)');
+    expect(css).toContain('var(--brand-text-secondary)');
+    expect(css).toContain('var(--brand-teal)');
+    expect(css).not.toContain('var(--brand-dark)');
+    expect(css).not.toContain('rgba(245, 245, 245');
     expect(css).not.toContain('translateX(4px)');
     expect(css).not.toContain('inset 3px 0 0');
   });
@@ -143,5 +177,11 @@ describe('MainLayout 手机抽屉', () => {
     const wrapper = document.querySelector('.ant-drawer-content-wrapper') as HTMLElement | null;
     expect(wrapper?.style.width).toBe('280px');
     expect(screen.getByRole('button', { name: '关闭菜单' })).toBeInTheDocument();
+
+    const drawer = document.querySelector('.nav-drawer') as HTMLElement | null;
+    expect(drawer?.style.background).toBe('rgb(255, 255, 255)');
+    expect(document.querySelector('.mobile-nav')).toHaveClass('ant-menu-light');
+    expect(document.querySelector('.mobile-nav')).not.toHaveClass('ant-menu-dark');
+    expect(document.querySelector('.nav-drawer .brand-lockup img')).toHaveAttribute('src', '/brand/lockup-light/lockup.png');
   });
 });
