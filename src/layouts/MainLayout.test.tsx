@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App as AntdApp, ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import MainLayout from './MainLayout';
 import { appTheme, brand, navTone } from '../theme';
 import { useUserStore } from '../stores/userStore';
+import { authApi } from '../services/auth';
 
 vi.mock('../services/factory', () => ({
   factoryApi: {
@@ -145,6 +146,96 @@ describe('MainLayout 侧栏', () => {
     expect(css).not.toContain('rgba(245, 245, 245');
     expect(css).not.toContain('translateX(4px)');
     expect(css).not.toContain('inset 3px 0 0');
+  });
+});
+
+/** 浏览器命中测试会落在盖住按钮、且 pointer-events 不是 none 的层上。 */
+function pointerBlocker(trigger: HTMLElement): HTMLElement | null {
+  const blocker = [...trigger.querySelectorAll('div')].find((node) => getComputedStyle(node).pointerEvents !== 'none');
+  return blocker ?? null;
+}
+
+/** 模拟真实悬停：事件发给最上层能接住指针的节点，而不是强行打在按钮上。 */
+async function hoverUserMenu(user: ReturnType<typeof userEvent.setup>, trigger: HTMLElement) {
+  const blocker = pointerBlocker(trigger);
+  if (blocker) {
+    fireEvent.pointerEnter(blocker);
+    fireEvent.mouseEnter(blocker);
+    return;
+  }
+  await user.hover(trigger);
+}
+
+async function flushFrame() {
+  await act(async () => {
+    await new Promise<void>((resolve) => {
+      requestAnimationFrame(() => resolve());
+    });
+  });
+}
+
+async function expectUserMenuOpen(trigger: HTMLElement) {
+  await waitFor(() => {
+    expect(trigger).toHaveClass('ant-dropdown-open');
+  });
+  const menu = document.querySelector('.ant-dropdown-menu');
+  expect(menu?.textContent).toContain('个人设置');
+  expect(menu?.textContent).toContain('退出登录');
+}
+
+describe('MainLayout 顶栏用户菜单', () => {
+  beforeEach(() => {
+    useUserStore.setState({
+      user: { id: 'u1', username: 'demo', role: 'ADMIN', factoryId: 'f1' },
+      token: 'token',
+      isAuthenticated: true,
+      role: 'ADMIN',
+    });
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      configurable: true,
+      value: matchMediaFor(true),
+    });
+    // jsdom 没有布局，antd 会因此跳过水波纹。补上尺寸后，点击会走出和浏览器一样的遮罩。
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
+      width: 160,
+      height: 40,
+      top: 8,
+      left: 8,
+      right: 168,
+      bottom: 48,
+      x: 8,
+      y: 8,
+      toJSON() { return {}; },
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('悬停能打开，点击后不用刷新也能再次悬停打开', async () => {
+    const user = userEvent.setup();
+    renderAt('/dashboard');
+
+    const trigger = screen.getByRole('button', { name: /demo（管理员）/ });
+    await hoverUserMenu(user, trigger);
+    await expectUserMenuOpen(trigger);
+
+    await user.click(trigger);
+    await flushFrame();
+    expect(pointerBlocker(trigger)).toBeNull();
+
+    await user.unhover(trigger);
+    await waitFor(() => {
+      expect(trigger).not.toHaveClass('ant-dropdown-open');
+    });
+
+    await hoverUserMenu(user, trigger);
+    await expectUserMenuOpen(trigger);
+
+    fireEvent.click(screen.getByRole('menuitem', { name: /退出登录/, hidden: true }));
+    expect(authApi.logout).toHaveBeenCalledTimes(1);
   });
 });
 

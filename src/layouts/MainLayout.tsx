@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Button, Drawer, Dropdown, Grid, Layout, Menu, Select, Space, Typography, message } from 'antd';
+import { Button, ConfigProvider, Drawer, Dropdown, Grid, Layout, Menu, Select, Space, Typography, message } from 'antd';
 import {
   ApartmentOutlined,
   BuildOutlined,
@@ -168,24 +168,27 @@ const MainLayout = () => {
             />
           </div>
           <Space className="header-right">
-            <Dropdown
-              menu={{
-                items: [
-                  { key: 'settings', label: '个人设置', icon: <UserOutlined /> },
-                  { key: 'logout', label: '退出登录', icon: <LogoutOutlined />, danger: true },
-                ],
-                onClick: ({ key }) => {
-                  if (key === 'logout') logout();
-                  if (key === 'settings') navigate('/personal-settings');
-                },
-              }}
-            >
-              <Button type="primary" className="user-menu-button" icon={<UserOutlined />}>
-                <span className="user-menu-label">
-                  {screens.md ? `${user?.username || '用户'}（${roleLabel(user?.role)}）` : (user?.username || '用户')}
-                </span>
-              </Button>
-            </Dropdown>
+            {/* antd 6.1.0 的水波纹层会盖住按钮，点一次后悬停再也打不开。只关掉这一颗。 */}
+            <ConfigProvider wave={{ disabled: true }}>
+              <Dropdown
+                menu={{
+                  items: [
+                    { key: 'settings', label: '个人设置', icon: <UserOutlined /> },
+                    { key: 'logout', label: '退出登录', icon: <LogoutOutlined />, danger: true },
+                  ],
+                  onClick: ({ key }) => {
+                    if (key === 'logout') logout();
+                    if (key === 'settings') navigate('/personal-settings');
+                  },
+                }}
+              >
+                <Button type="primary" className="user-menu-button" icon={<UserOutlined />}>
+                  <span className="user-menu-label">
+                    {screens.md ? `${user?.username || '用户'}（${roleLabel(user?.role)}）` : (user?.username || '用户')}
+                  </span>
+                </Button>
+              </Dropdown>
+            </ConfigProvider>
           </Space>
         </Header>
         <Content className="main-content">
