@@ -8,13 +8,14 @@ export interface Department {
   factoryId?: string;
   parentId?: string | null;
   leaderId?: string | null;
+  leader?: { id?: string; name?: string | null } | null;
   status?: number;
   employeeCount?: number;
   children?: Department[];
 }
 
 export interface DepartmentInput {
-  name: string;
+  name?: string;
   parentId?: string | null;
   leaderId?: string | null;
   status?: number;
@@ -26,7 +27,7 @@ export const departmentApi = {
     return requireList<Department>(result, 'departments');
   },
 
-  create: async (input: DepartmentInput) => {
+  create: async (input: DepartmentInput & { name: string }) => {
     const result = await apiPost(endpoints.departments, {
       name: input.name,
       parentId: input.parentId ?? null,
