@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Alert, Button, Descriptions, Spin } from 'antd';
 import { useNavigate, useParams } from 'react-router-dom';
 import { readErrorMessage } from '../../domain/apiEnvelope';
-import { personnelApi, type Employee } from '../../services/personnel';
+import { personnelApi, salaryTypeLabel, type Employee } from '../../services/personnel';
 
 const PersonnelDetail = () => {
   const { id } = useParams();
@@ -35,8 +35,7 @@ const PersonnelDetail = () => {
             <Descriptions.Item label="主键">{employee.id}</Descriptions.Item>
             <Descriptions.Item label="工号">{employee.employeeId || '-'}</Descriptions.Item>
             <Descriptions.Item label="岗位">{employee.position || '-'}</Descriptions.Item>
-            <Descriptions.Item label="薪资类型">{employee.salaryType || '-'}</Descriptions.Item>
-            <Descriptions.Item label="计件单价">{employee.pieceRate ?? '-'}</Descriptions.Item>
+            <Descriptions.Item label="薪资类型">{salaryTypeLabel(employee.salaryType)}</Descriptions.Item>
           </Descriptions>
         )}
       </Spin>

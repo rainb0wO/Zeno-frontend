@@ -1,21 +1,25 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Button, Empty, Form, Input, InputNumber, Modal, Select, Space, message } from 'antd';
+import { Alert, Button, Empty, Form, Input, Modal, Select, Space, message } from 'antd';
 import AppTable from '../../components/AppTable';
 import { readErrorMessage } from '../../domain/apiEnvelope';
 import { useAccess } from '../../hooks/useAccess';
 import { departmentApi, type Department } from '../../services/department';
-import { personnelApi, type Employee, type EmployeeInput } from '../../services/personnel';
+import { personnelApi, salaryTypeLabel, type Employee, type EmployeeInput } from '../../services/personnel';
 import { useFactoryStore } from '../../stores/factoryStore';
-
-function salaryLabel(value?: string | null) {
-  if (value === 'PIECE') return '计件';
-  if (value === 'TIME') return '计时';
-  if (value === 'FIXED') return '固定';
-  return value || '-';
-}
 
 function flatten(nodes: Department[]): Department[] {
   return nodes.flatMap((node) => [node, ...(node.children ? flatten(node.children) : [])]);
+}
+
+/** 只提交表单上的字段。不带 pieceRate，已保存的员工单价保持原样。单价在工序上。 */
+function employeePayload(values: EmployeeInput): EmployeeInput {
+  return {
+    name: values.name,
+    position: values.position,
+    departmentId: values.departmentId,
+    salaryType: values.salaryType,
+    status: values.status,
+  };
 }
 
 const PersonnelPage = () => {
@@ -55,13 +59,19 @@ const PersonnelPage = () => {
 
   const submit = async () => {
     if (!factory?.id) return;
-    const values = await form.validateFields();
+    let values: EmployeeInput;
+    try {
+      values = await form.validateFields();
+    } catch {
+      return;
+    }
+    const payload = employeePayload(values);
     setSaving(true);
     try {
       if (editing) {
-        message.success(await personnelApi.update(editing.id, values));
+        message.success(await personnelApi.update(editing.id, payload));
       } else {
-        const created = await personnelApi.create(values);
+        const created = await personnelApi.create(payload);
         message.success(created.message);
       }
       setOpen(false);
@@ -93,7 +103,7 @@ const PersonnelPage = () => {
           { title: '工号', dataIndex: 'employeeId', render: (value) => value || '-' },
           { title: '部门', render: (_, row) => departments.find((item) => item.id === row.departmentId)?.name || '-' },
           { title: '岗位', dataIndex: 'position', render: (value) => value || '-' },
-          { title: '薪资类型', dataIndex: 'salaryType', render: (value) => salaryLabel(value) },
+          { title: '薪资类型', dataIndex: 'salaryType', render: (value) => salaryTypeLabel(value) },
           {
             title: '操作',
             render: (_, row) => (canWriteEmployee || canDeleteEmployee) && (
@@ -105,7 +115,6 @@ const PersonnelPage = () => {
                     position: row.position || undefined,
                     departmentId: row.departmentId,
                     salaryType: row.salaryType || 'PIECE',
-                    pieceRate: row.pieceRate ?? undefined,
                     status: row.status || 'active',
                   });
                   setOpen(true);
@@ -135,7 +144,6 @@ const PersonnelPage = () => {
           <Form.Item name="salaryType" label="薪资类型" initialValue="PIECE">
             <Select options={[{ value: 'PIECE', label: '计件' }, { value: 'TIME', label: '计时' }, { value: 'FIXED', label: '固定' }]} />
           </Form.Item>
-          <Form.Item name="pieceRate" label="计件单价"><InputNumber min={0} style={{ width: '100%' }} /></Form.Item>
           <Form.Item name="status" label="状态" initialValue="active">
             <Select options={[{ value: 'active', label: '在职' }, { value: 'inactive', label: '停用' }]} />
           </Form.Item>
