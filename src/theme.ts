@@ -13,6 +13,13 @@ export const brand = {
   canvas: '#F5F5F5',
 } as const;
 
+/** 深色导航的选中与悬停。只稀释品牌青绿，不另起一套色。 */
+export const navTone = {
+  selectedBg: 'rgba(15, 118, 110, 0.18)',
+  selectedHoverBg: 'rgba(15, 118, 110, 0.26)',
+  hoverBg: 'rgba(245, 245, 245, 0.06)',
+} as const;
+
 export const appTheme: ThemeConfig = {
   token: {
     colorPrimary: brand.teal,
@@ -41,8 +48,8 @@ export const appTheme: ThemeConfig = {
       darkItemColor: brand.darkTextSecondary,
       darkItemHoverColor: brand.darkText,
       darkItemSelectedColor: brand.darkText,
-      darkItemSelectedBg: brand.teal,
-      darkItemHoverBg: 'rgba(15, 118, 110, 0.28)',
+      darkItemSelectedBg: navTone.selectedBg,
+      darkItemHoverBg: navTone.hoverBg,
       itemColor: brand.text,
       itemHoverColor: brand.teal,
       itemSelectedColor: brand.teal,

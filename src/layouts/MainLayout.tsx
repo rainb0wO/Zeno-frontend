@@ -38,12 +38,12 @@ function roleLabel(role?: string): string {
 }
 
 const menuItems = [
-  { key: '/dashboard', label: '生产看板', icon: <FundOutlined /> },
-  { key: '/factory', label: '厂区', icon: <BuildOutlined /> },
-  { key: '/department', label: '部门', icon: <ApartmentOutlined /> },
-  { key: '/personnel', label: '员工', icon: <TeamOutlined /> },
-  { key: '/capacity', label: '生产计划', icon: <BarChartOutlined /> },
-  { key: '/salary', label: '工资', icon: <DollarOutlined /> },
+  { key: '/dashboard', label: '生产看板', icon: <FundOutlined aria-hidden /> },
+  { key: '/factory', label: '厂区', icon: <BuildOutlined aria-hidden /> },
+  { key: '/department', label: '部门', icon: <ApartmentOutlined aria-hidden /> },
+  { key: '/personnel', label: '员工', icon: <TeamOutlined aria-hidden /> },
+  { key: '/capacity', label: '生产计划', icon: <BarChartOutlined aria-hidden /> },
+  { key: '/salary', label: '工资', icon: <DollarOutlined aria-hidden /> },
 ];
 
 const MainLayout = () => {
@@ -125,12 +125,18 @@ const MainLayout = () => {
           placement="left"
           open={drawerOpen}
           onClose={() => setDrawerOpen(false)}
-          width={280}
+          size={280}
+          closable={{ placement: 'end', 'aria-label': '关闭菜单' }}
+          title={<BrandLockup variant="dark" />}
           styles={{
             header: {
               paddingTop: 'max(16px, env(safe-area-inset-top))',
+              paddingBottom: 12,
+              paddingInlineStart: 20,
+              paddingInlineEnd: 8,
               background: brand.dark,
               color: brand.darkText,
+              borderBottom: '1px solid rgba(245, 245, 245, 0.08)',
             },
             body: {
               padding: 0,
@@ -139,9 +145,6 @@ const MainLayout = () => {
             },
           }}
         >
-          <div className="logo-container">
-            <BrandLockup variant="dark" />
-          </div>
           {menu}
         </Drawer>
       )}

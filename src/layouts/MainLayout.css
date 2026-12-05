@@ -8,23 +8,31 @@
 
 .main-sider {
   background: var(--brand-dark);
-  box-shadow: 2px 0 8px rgba(0, 0, 0, 0.1);
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  border-inline-end: 1px solid rgba(245, 245, 245, 0.06);
+  box-shadow: none;
+  transition: width 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   overflow: hidden;
-  will-change: width;
 }
 
 .logo-container {
   display: flex;
   align-items: center;
-  justify-content: center;
-  padding: 16px 12px 8px;
+  justify-content: flex-start;
+  padding: 22px 16px 16px 20px;
   background: transparent;
-  margin-bottom: 8px;
+  margin-bottom: 0;
+  border-bottom: 1px solid rgba(245, 245, 245, 0.08);
+}
+
+.logo-container .brand-lockup,
+.nav-drawer .ant-drawer-title .brand-lockup {
+  width: 168px;
+  max-width: 100%;
 }
 
 .ant-layout-sider-collapsed .logo-container {
-  padding: 16px 8px 12px;
+  justify-content: center;
+  padding: 18px 8px 14px;
 }
 
 .sidebar-logo {
@@ -47,38 +55,68 @@
   overflow: hidden;
 }
 
-/* 菜单项性能优化 */
 .main-menu.ant-menu,
 .mobile-nav.ant-menu {
   background: transparent;
   border-inline-end: none;
+  padding-block: 10px 20px;
+}
+
+.main-sider:not(.ant-layout-sider-collapsed) .main-menu .ant-menu-item,
+.nav-drawer .mobile-nav .ant-menu-item {
+  margin-inline: 12px;
+  margin-block: 2px;
+  width: calc(100% - 24px);
+  padding-inline: 12px;
+  border-radius: 8px;
+  height: 40px;
+  line-height: 40px;
 }
 
 .main-menu .ant-menu-item,
 .mobile-nav .ant-menu-item {
-  border-radius: 8px;
-  margin: 4px 12px;
   background: transparent;
   color: var(--brand-dark-text-secondary);
-  transition: background-color 0.2s ease, transform 0.2s ease;
-  width: calc(100% - 24px);
+  font-weight: 500;
   overflow: hidden;
-  will-change: background-color, transform;
 }
 
-.main-menu .ant-menu-item:hover,
-.mobile-nav .ant-menu-item:hover {
-  background: rgba(15, 118, 110, 0.28);
-  transform: translateX(4px);
+.main-sider .main-menu.ant-menu-dark .ant-menu-item:not(.ant-menu-item-selected):hover,
+.nav-drawer .mobile-nav.ant-menu-dark .ant-menu-item:not(.ant-menu-item-selected):hover {
+  background-color: rgba(245, 245, 245, 0.06);
   color: var(--brand-dark-text);
 }
 
-.main-menu .ant-menu-item-selected,
-.mobile-nav .ant-menu-item-selected {
-  background: var(--brand-teal);
+.main-sider .main-menu.ant-menu-dark .ant-menu-item:not(.ant-menu-item-selected):active,
+.nav-drawer .mobile-nav.ant-menu-dark .ant-menu-item:not(.ant-menu-item-selected):active {
+  background-color: rgba(245, 245, 245, 0.1);
+  color: var(--brand-dark-text);
+}
+
+.main-sider .main-menu.ant-menu-dark .ant-menu-item-selected,
+.nav-drawer .mobile-nav.ant-menu-dark .ant-menu-item-selected {
+  background-color: rgba(15, 118, 110, 0.18);
   font-weight: 600;
   color: var(--brand-dark-text);
-  box-shadow: inset 3px 0 0 var(--brand-dark-text);
+}
+
+.main-sider .main-menu.ant-menu-dark .ant-menu-item-selected:hover,
+.nav-drawer .mobile-nav.ant-menu-dark .ant-menu-item-selected:hover {
+  background-color: rgba(15, 118, 110, 0.26);
+  color: var(--brand-dark-text);
+}
+
+.main-menu .ant-menu-item-selected::before,
+.mobile-nav .ant-menu-item-selected::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0;
+  top: 50%;
+  width: 3px;
+  height: 16px;
+  margin-top: -8px;
+  border-radius: 0 2px 2px 0;
+  background: var(--brand-teal);
 }
 
 .main-menu .ant-menu-item-selected .ant-menu-item-icon,
@@ -90,6 +128,7 @@
 
 .main-menu .ant-menu-item-icon,
 .mobile-nav .ant-menu-item .anticon {
+  font-size: 16px;
   color: var(--brand-dark-text-secondary);
 }
 
@@ -268,9 +307,10 @@
 
 .mobile-nav.ant-menu .ant-menu-item {
   min-height: 48px;
+  height: 48px;
   line-height: 48px;
   font-size: 16px;
-  margin-block: 4px;
+  margin-block: 2px;
 }
 
 .nav-drawer.ant-drawer-section,
@@ -280,11 +320,25 @@
 }
 
 .nav-drawer .ant-drawer-header {
-  border-bottom-color: rgba(245, 245, 245, 0.08);
+  border-bottom: 1px solid rgba(245, 245, 245, 0.08);
+  padding-inline: 20px 8px;
+  padding-bottom: 12px;
+}
+
+.nav-drawer .ant-drawer-header-title,
+.nav-drawer .ant-drawer-title {
+  min-width: 0;
 }
 
 .nav-drawer .ant-drawer-close {
+  color: var(--brand-dark-text-secondary);
+  width: 44px;
+  height: 44px;
+}
+
+.nav-drawer .ant-drawer-close:hover {
   color: var(--brand-dark-text);
+  background: rgba(245, 245, 245, 0.06);
 }
 
 /* 响应式设计 */
