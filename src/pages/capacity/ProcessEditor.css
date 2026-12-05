@@ -29,7 +29,7 @@
 }
 
 .process-row.is-drop-target {
-  border-color: #1677ff;
+  border-color: var(--brand-teal);
 }
 
 .process-seq {
@@ -94,17 +94,17 @@ button.process-slot {
 button.process-slot:hover,
 button.process-slot:focus-visible {
   height: 32px;
-  color: #1677ff;
-  border-color: #91caff;
-  background: #e6f4ff;
+  color: var(--brand-teal);
+  border-color: var(--brand-teal-line);
+  background: var(--brand-teal-soft);
   outline: none;
 }
 
 button.process-slot.is-visible {
   height: 40px;
-  color: #1677ff;
-  border-color: #91caff;
-  background: #f0f7ff;
+  color: var(--brand-teal);
+  border-color: var(--brand-teal-line);
+  background: var(--brand-teal-soft);
 }
 
 @media (min-width: 768px) {
@@ -188,9 +188,9 @@ button.process-slot.is-visible {
   button.process-slot.is-visible {
     height: 44px;
     margin: 6px 0;
-    color: #1677ff;
-    border-color: #91caff;
-    background: #f0f7ff;
+    color: var(--brand-teal);
+    border-color: var(--brand-teal-line);
+    background: var(--brand-teal-soft);
     font-size: 15px;
   }
 

@@ -1,0 +1,51 @@
+/* 定稿 lockup.png 为 368×168，字标墨迹约在 (30,48)-(338,118)。只裁掉空白边。 */
+.brand-lockup {
+  position: relative;
+  width: 100%;
+  height: 0;
+  padding-bottom: calc(100% * 70 / 308);
+  overflow: hidden;
+}
+
+.brand-lockup img {
+  position: absolute;
+  display: block;
+  width: calc(100% * 368 / 308);
+  max-width: none;
+  height: auto;
+  left: calc(100% * -30 / 308);
+  top: calc(100% * -48 / 70);
+}
+
+.brand-mark {
+  display: block;
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+}
+
+.auth-card.ant-card > .ant-card-head {
+  min-height: 0;
+  height: auto;
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.auth-card .ant-card-head-title {
+  overflow: visible;
+  white-space: normal;
+}
+
+.auth-card-brand {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.auth-card-heading {
+  color: var(--brand-text);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+}

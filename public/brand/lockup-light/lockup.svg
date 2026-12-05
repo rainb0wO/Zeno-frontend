@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 520 160" width="520" height="160">
+  <rect width="520" height="160" fill="#FFFFFF"/>
+  <image x="28" y="32" width="96" height="96" xlink:href="../icon/icon.png"/>
+  <text x="140" y="85" font-family="Barlow Condensed, sans-serif" font-size="32" font-weight="700" letter-spacing="0" fill="#111111">ZHONG CHENG</text>
+  <text x="140" y="120" font-family="Noto Sans CJK SC, sans-serif" font-size="18" fill="#737373">忠程协同</text>
+</svg>

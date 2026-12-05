@@ -1,11 +1,13 @@
 import { useState } from 'react';
-import { Alert, Button, Card, Form, Input, message } from 'antd';
+import { Alert, Button, Form, Input, message } from 'antd';
 import { LockOutlined, UserOutlined } from '@ant-design/icons';
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom';
+import { AuthCard } from '../components/AuthCard';
 import { readErrorMessage } from '../domain/apiEnvelope';
 import { BIND_TICKET_SECONDS } from '../domain/wechat';
 import { bindWeChatAccount, clearInviteToken, readInviteToken } from '../services/wechatAuth';
 import { useUserStore } from '../stores/userStore';
+import { brand } from '../theme';
 
 const WeChatBind = () => {
   const [params] = useSearchParams();
@@ -56,9 +58,8 @@ const WeChatBind = () => {
   };
 
   return (
-    <div className="auth-screen">
-      <Card title="绑定微信" style={{ width: 420, maxWidth: '100%' }}>
-        <p style={{ color: '#666' }}>这个微信还没有绑定账号。绑定凭证 {BIND_TICKET_SECONDS / 60} 分钟内有效，且只能使用一次。</p>
+    <AuthCard heading="绑定微信">
+        <p style={{ color: brand.textSecondary }}>这个微信还没有绑定账号。绑定凭证 {BIND_TICKET_SECONDS / 60} 分钟内有效，且只能使用一次。</p>
         {!bindTicket && <Alert title="缺少绑定凭证，请重新从微信登录" type="error" showIcon style={{ marginBottom: 16 }} />}
         {error && <Alert title={error} type="error" showIcon style={{ marginBottom: 16 }} />}
         {inviteToken && (
@@ -77,8 +78,7 @@ const WeChatBind = () => {
             绑定已有账号
           </Button>
         </Form>
-      </Card>
-    </div>
+    </AuthCard>
   );
 };
 

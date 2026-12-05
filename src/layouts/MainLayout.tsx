@@ -17,6 +17,8 @@ import { authApi } from '../services/auth';
 import { factoryApi } from '../services/factory';
 import { useFactoryStore } from '../stores/factoryStore';
 import { useUserStore } from '../stores/userStore';
+import { BrandLockup, BrandMark } from '../components/BrandLockup';
+import { brand } from '../theme';
 import './MainLayout.css';
 
 const { Header, Sider, Content } = Layout;
@@ -98,6 +100,7 @@ const MainLayout = () => {
   const menu = (
     <Menu
       className="mobile-nav"
+      theme="dark"
       mode="inline"
       selectedKeys={selected ? [selected] : []}
       items={menuItems}
@@ -110,27 +113,34 @@ const MainLayout = () => {
       {screens.lg && (
         <Sider collapsible collapsed={collapsed} trigger={null} width={220} className="main-sider" theme="dark">
           <div className="logo-container">
-            <img src="/zeno-logo.png" alt="Zeno" className="sidebar-logo" style={{ width: collapsed ? 40 : '70%' }} />
+            {collapsed ? <BrandMark variant="dark" /> : <BrandLockup variant="dark" />}
           </div>
           <Menu theme="dark" mode="inline" selectedKeys={selected ? [selected] : []} items={menuItems} onClick={onMenuClick} className="main-menu" />
         </Sider>
       )}
       {!screens.lg && (
         <Drawer
+          className="nav-drawer"
+          style={{ background: brand.dark }}
           placement="left"
           open={drawerOpen}
           onClose={() => setDrawerOpen(false)}
           width={280}
           styles={{
-            header: { paddingTop: 'max(16px, env(safe-area-inset-top))' },
+            header: {
+              paddingTop: 'max(16px, env(safe-area-inset-top))',
+              background: brand.dark,
+              color: brand.darkText,
+            },
             body: {
               padding: 0,
               paddingBottom: 'env(safe-area-inset-bottom)',
+              background: brand.dark,
             },
           }}
         >
-          <div className="logo-container" style={{ paddingTop: 16 }}>
-            <img src="/zeno-logo.png" alt="Zeno" style={{ width: '60%' }} />
+          <div className="logo-container">
+            <BrandLockup variant="dark" />
           </div>
           {menu}
         </Drawer>
@@ -145,7 +155,7 @@ const MainLayout = () => {
             onClick={() => (screens.lg ? setCollapsed((value) => !value) : setDrawerOpen(true))}
           />
           <div className="header-left">
-            <Title level={4} className="app-title">{screens.md ? 'Zeno生产辅助管理平台' : 'Zeno'}</Title>
+            <Title level={4} className="app-title">{screens.md ? 'ZHONG CHENG 忠程协同' : '忠程协同'}</Title>
             <Select
               value={currentFactory?.id}
               placeholder="厂区"

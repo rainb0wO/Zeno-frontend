@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, Spin } from 'antd';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { AuthCard } from '../components/AuthCard';
 import { readErrorMessage } from '../domain/apiEnvelope';
 import { authApi } from '../services/auth';
 import { consumeWeChatReturn, exchangeWeChatCode } from '../services/wechatAuth';
@@ -52,7 +53,7 @@ const WeChatCallback = () => {
   }, [code, navigate, setToken, setUser]);
 
   return (
-    <div className="auth-screen">
+    <AuthCard>
       {error ? (
         <Alert
           type="error"
@@ -63,7 +64,7 @@ const WeChatCallback = () => {
       ) : (
         <Spin tip="正在完成微信登录" />
       )}
-    </div>
+    </AuthCard>
   );
 };
 

@@ -34,6 +34,9 @@ describe('Login', () => {
     prepareWeChatLogin.mockResolvedValue({ enabled: false, url: null, channel: 'open' });
     renderLogin();
 
+    expect(screen.getByRole('img', { name: 'ZHONG CHENG 忠程协同' })).toBeInTheDocument();
+    expect(screen.queryByText(/Zeno/)).not.toBeInTheDocument();
+    expect(screen.queryByText('忠程服饰')).not.toBeInTheDocument();
     expect(await screen.findByPlaceholderText('用户名或手机号')).toBeInTheDocument();
     expect(screen.getByPlaceholderText('密码')).toBeInTheDocument();
     expect(screen.queryByText('短信验证码')).not.toBeInTheDocument();

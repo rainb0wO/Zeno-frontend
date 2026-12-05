@@ -123,7 +123,7 @@ const FactoryPage = () => {
         <h1>厂区</h1>
         {canWriteCore && <Button type="primary" onClick={openCreate}>新建厂区</Button>}
       </div>
-      <p style={{ color: '#666' }}>这里只列出你已加入的厂区。切换厂区请用顶栏。</p>
+      <p style={{ color: '#737373' }}>这里只列出你已加入的厂区。切换厂区请用顶栏。</p>
       {error && <Alert title={error} type="error" showIcon style={{ marginBottom: 16 }} />}
       <AppTable
         rowKey="id"

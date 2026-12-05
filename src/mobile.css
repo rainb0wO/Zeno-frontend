@@ -24,7 +24,7 @@ a {
   box-sizing: border-box;
   min-height: 100vh;
   min-height: 100dvh;
-  background: #f0f2f5;
+  background: var(--brand-canvas);
   padding:
     max(16px, env(safe-area-inset-top))
     max(16px, env(safe-area-inset-right))

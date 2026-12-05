@@ -12,6 +12,7 @@ import { readErrorMessage } from '../domain/apiEnvelope';
 import { dashboardApi } from '../services/dashboard';
 import { planStatusLabel } from '../services/capacity';
 import { useFactoryStore } from '../stores/factoryStore';
+import { brand } from '../theme';
 import './Dashboard.css';
 
 const empty: DashboardOverview = {
@@ -73,7 +74,7 @@ function PlanProgress({ plan }: { plan: DashboardPlan }) {
       {percent != null && (
         <Progress
           percent={Math.min(100, percent)}
-          strokeColor={over ? '#d48806' : percent >= 100 ? '#52c41a' : '#1677ff'}
+          strokeColor={over ? '#d48806' : percent >= 100 ? '#52c41a' : brand.teal}
           format={() => `${percent}%`}
         />
       )}
@@ -95,7 +96,7 @@ function PlanProgress({ plan }: { plan: DashboardPlan }) {
                 ) : (
                   <Progress
                     percent={stepPercent == null ? 0 : Math.min(100, stepPercent)}
-                    strokeColor={stepOver ? '#d48806' : '#1677ff'}
+                    strokeColor={stepOver ? '#d48806' : brand.teal}
                     format={() => stepPercent == null
                       ? `${step.completedQty} / ${step.targetQty}`
                       : `${step.completedQty} / ${step.targetQty}（${stepPercent}%）`}

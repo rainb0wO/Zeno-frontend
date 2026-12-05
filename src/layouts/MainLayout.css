@@ -7,7 +7,7 @@
 }
 
 .main-sider {
-  background: linear-gradient(135deg, #f5f7fa 0%, #e8ecf1 100%);
+  background: var(--brand-dark);
   box-shadow: 2px 0 8px rgba(0, 0, 0, 0.1);
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   overflow: hidden;
@@ -18,10 +18,13 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 24px 16px;
+  padding: 16px 12px 8px;
   background: transparent;
-  margin-bottom: 16px;
-  height: 80px;
+  margin-bottom: 8px;
+}
+
+.ant-layout-sider-collapsed .logo-container {
+  padding: 16px 8px 12px;
 }
 
 .sidebar-logo {
@@ -45,40 +48,53 @@
 }
 
 /* 菜单项性能优化 */
-.main-menu .ant-menu-item {
+.main-menu.ant-menu,
+.mobile-nav.ant-menu {
+  background: transparent;
+  border-inline-end: none;
+}
+
+.main-menu .ant-menu-item,
+.mobile-nav .ant-menu-item {
   border-radius: 8px;
   margin: 4px 12px;
-  background: rgba(24, 144, 255, 0.08);
-  color: #1f3a5f;
+  background: transparent;
+  color: var(--brand-dark-text-secondary);
   transition: background-color 0.2s ease, transform 0.2s ease;
   width: calc(100% - 24px);
   overflow: hidden;
   will-change: background-color, transform;
 }
 
-.main-menu .ant-menu-item:hover {
-  background: rgba(24, 144, 255, 0.15);
+.main-menu .ant-menu-item:hover,
+.mobile-nav .ant-menu-item:hover {
+  background: rgba(15, 118, 110, 0.28);
   transform: translateX(4px);
-  color: #1890ff;
+  color: var(--brand-dark-text);
 }
 
-.main-menu .ant-menu-item-selected {
-  background: linear-gradient(90deg, #1890ff 0%, #40a9ff 100%);
+.main-menu .ant-menu-item-selected,
+.mobile-nav .ant-menu-item-selected {
+  background: var(--brand-teal);
   font-weight: 600;
-  color: #ffffff;
-  box-shadow: inset 3px 0 0 #096dd9;
+  color: var(--brand-dark-text);
+  box-shadow: inset 3px 0 0 var(--brand-dark-text);
 }
 
-.main-menu .ant-menu-item-selected .ant-menu-item-icon {
-  color: #ffffff;
+.main-menu .ant-menu-item-selected .ant-menu-item-icon,
+.main-menu .ant-menu-item:hover .ant-menu-item-icon,
+.mobile-nav .ant-menu-item-selected .anticon,
+.mobile-nav .ant-menu-item:hover .anticon {
+  color: var(--brand-dark-text);
 }
 
-.main-menu .ant-menu-item-icon {
-  color: #1890ff;
+.main-menu .ant-menu-item-icon,
+.mobile-nav .ant-menu-item .anticon {
+  color: var(--brand-dark-text-secondary);
 }
 
 .main-content-wrapper {
-  background: #f0f2f5;
+  background: var(--brand-canvas);
   display: flex;
   flex-direction: column;
   flex: 1;
@@ -116,12 +132,12 @@
   flex-shrink: 0;
   cursor: pointer;
   transition: color 0.2s ease;
-  color: #1890ff;
+  color: var(--brand-teal);
   will-change: color;
 }
 
 .menu-toggle:hover {
-  color: #40a9ff;
+  color: var(--brand-teal-hover);
 }
 
 .header-left {
@@ -137,7 +153,7 @@
   margin: 0 !important;
   font-size: 18px !important;
   font-weight: 600;
-  color: #1890ff;
+  color: var(--brand-text);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -176,18 +192,18 @@
 }
 
 .user-button {
-  background: linear-gradient(135deg, #1890ff 0%, #096dd9 100%);
+  background: var(--brand-teal);
   border: none;
   border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(24, 144, 255, 0.3);
+  box-shadow: 0 2px 8px rgba(15, 118, 110, 0.28);
   transition: transform 0.2s ease, box-shadow 0.2s ease;
   will-change: transform, box-shadow;
 }
 
 .user-button:hover {
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(24, 144, 255, 0.4);
-  background: linear-gradient(135deg, #40a9ff 0%, #1890ff 100%);
+  box-shadow: 0 4px 12px rgba(15, 118, 110, 0.36);
+  background: var(--brand-teal-hover);
 }
 
 /* 下拉框样式优化 */
@@ -255,6 +271,20 @@
   line-height: 48px;
   font-size: 16px;
   margin-block: 4px;
+}
+
+.nav-drawer.ant-drawer-section,
+.nav-drawer .ant-drawer-header,
+.nav-drawer .ant-drawer-body {
+  background: var(--brand-dark);
+}
+
+.nav-drawer .ant-drawer-header {
+  border-bottom-color: rgba(245, 245, 245, 0.08);
+}
+
+.nav-drawer .ant-drawer-close {
+  color: var(--brand-dark-text);
 }
 
 /* 响应式设计 */
