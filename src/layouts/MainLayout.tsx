@@ -18,7 +18,7 @@ import { factoryApi } from '../services/factory';
 import { useFactoryStore } from '../stores/factoryStore';
 import { useUserStore } from '../stores/userStore';
 import { BrandLockup, BrandMark } from '../components/BrandLockup';
-import { brand } from '../theme';
+import { brand, navTone } from '../theme';
 import './MainLayout.css';
 
 const { Header, Sider, Content } = Layout;
@@ -100,7 +100,7 @@ const MainLayout = () => {
   const menu = (
     <Menu
       className="mobile-nav"
-      theme="dark"
+      theme="light"
       mode="inline"
       selectedKeys={selected ? [selected] : []}
       items={menuItems}
@@ -111,37 +111,37 @@ const MainLayout = () => {
   return (
     <Layout className="main-layout">
       {screens.lg && (
-        <Sider collapsible collapsed={collapsed} trigger={null} width={220} className="main-sider" theme="dark">
+        <Sider collapsible collapsed={collapsed} trigger={null} width={220} className="main-sider" theme="light">
           <div className="logo-container">
-            {collapsed ? <BrandMark variant="dark" /> : <BrandLockup variant="dark" />}
+            {collapsed ? <BrandMark variant="light" /> : <BrandLockup variant="light" />}
           </div>
-          <Menu theme="dark" mode="inline" selectedKeys={selected ? [selected] : []} items={menuItems} onClick={onMenuClick} className="main-menu" />
+          <Menu theme="light" mode="inline" selectedKeys={selected ? [selected] : []} items={menuItems} onClick={onMenuClick} className="main-menu" />
         </Sider>
       )}
       {!screens.lg && (
         <Drawer
           className="nav-drawer"
-          style={{ background: brand.dark }}
+          style={{ background: navTone.bg }}
           placement="left"
           open={drawerOpen}
           onClose={() => setDrawerOpen(false)}
           size={280}
           closable={{ placement: 'end', 'aria-label': '关闭菜单' }}
-          title={<BrandLockup variant="dark" />}
+          title={<BrandLockup variant="light" />}
           styles={{
             header: {
               paddingTop: 'max(16px, env(safe-area-inset-top))',
               paddingBottom: 12,
               paddingInlineStart: 20,
               paddingInlineEnd: 8,
-              background: brand.dark,
-              color: brand.darkText,
-              borderBottom: '1px solid rgba(245, 245, 245, 0.08)',
+              background: navTone.bg,
+              color: brand.text,
+              borderBottom: `1px solid ${navTone.line}`,
             },
             body: {
               padding: 0,
               paddingBottom: 'env(safe-area-inset-bottom)',
-              background: brand.dark,
+              background: navTone.bg,
             },
           }}
         >
