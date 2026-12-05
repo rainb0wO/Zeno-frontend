@@ -57,7 +57,7 @@ function writeStep(step: Partial<ProcessStep>): Partial<ProcessStep> {
 /**
  * 工序资源。单价属于这张计划上的这道工序，不在工序模板上。
  * - GET  /processes/plan/:planId
- * - POST /processes                         仅首稿 { planId, processes }。已有工序时后端拒绝覆盖
+ * - POST /processes                         空计划首稿 { planId, processes }，或 { planId, styleId }。不能同时带 styleId 和 processes。已有工序时后端拒绝覆盖
  * - POST /processes/plan/:planId/insert     { name, description?, position, unitPrice? }，position 从 0 起
  * - PUT  /processes/plan/:planId/order      { processIds }，只改顺序，不改单价
  * - PUT  /processes/:id                     没带的字段保持原值；只改单价时可以只带 unitPrice
@@ -106,6 +106,21 @@ export const processApi = {
     return {
       message: result.message,
       count: result.count,
+      processes: requireList<ProcessRecord>(result, 'processes').map(normalizeProcess),
+    };
+  },
+
+  /** 空计划从款式复制工序。请求里只有 planId 和 styleId。 */
+  applyStyle: async (planId: string, styleId: string) => {
+    const result = await apiPost<{ count: number; styleId: string; source: string; processes: ProcessRecord[] }>(
+      endpoints.processes,
+      { planId, styleId },
+    );
+    return {
+      message: result.message,
+      count: result.count,
+      styleId: result.styleId,
+      source: result.source,
       processes: requireList<ProcessRecord>(result, 'processes').map(normalizeProcess),
     };
   },

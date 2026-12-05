@@ -16,6 +16,7 @@ export interface ProductionPlan {
   clothingType?: string | null;
   craftType?: string | null;
   material?: string | null;
+  styleId?: string | null;
 }
 
 export interface PlanInput {
@@ -27,6 +28,8 @@ export interface PlanInput {
   clothingType?: string;
   craftType?: string;
   material?: string;
+  /** 选了款式时，后端把该款式的工序和默认单价复制到新计划。 */
+  styleId?: string;
 }
 
 const STATUS_LABEL: Record<string, string> = {
@@ -54,9 +57,15 @@ export const capacityApi = {
   },
 
   create: async (input: PlanInput) => {
-    const result = await apiPost<{ productionPlan: ProductionPlan }>(endpoints.plans, input);
+    const payload: PlanInput = { ...input };
+    if (!payload.styleId) delete payload.styleId;
+    const result = await apiPost<{ productionPlan: ProductionPlan; copiedProcessCount?: number }>(endpoints.plans, payload);
     if (!result.productionPlan) throw new Error('响应缺少 productionPlan');
-    return { message: result.message, plan: result.productionPlan };
+    return {
+      message: result.message,
+      plan: result.productionPlan,
+      copiedProcessCount: typeof result.copiedProcessCount === 'number' ? result.copiedProcessCount : undefined,
+    };
   },
 
   update: async (id: string, input: Partial<PlanInput>) => {

@@ -15,6 +15,8 @@ import Personnel from './pages/personnel/Personnel';
 import PersonnelDetail from './pages/personnel/PersonnelDetail';
 import Capacity from './pages/capacity/Capacity';
 import CapacityDetail from './pages/capacity/CapacityDetail';
+import StyleArchive from './pages/style/StyleArchive';
+import StyleDetail from './pages/style/StyleDetail';
 import GroupCapacityEntry from './pages/capacity/GroupCapacityEntry';
 import Salary from './pages/salary/Salary';
 import WeChatCallback from './pages/WeChatCallback';
@@ -42,6 +44,8 @@ function App() {
               <Route path="department" element={<Department />} />
               <Route path="personnel" element={<Personnel />} />
               <Route path="personnel/:id" element={<PersonnelDetail />} />
+              <Route path="styles" element={<StyleArchive />} />
+              <Route path="styles/:id" element={<StyleDetail />} />
               <Route path="capacity" element={<Capacity />} />
               <Route path="capacity/:id" element={<CapacityDetail />} />
               <Route path="salary" element={<Salary />} />

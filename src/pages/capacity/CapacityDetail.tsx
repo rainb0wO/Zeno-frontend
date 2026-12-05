@@ -9,7 +9,9 @@ import { capacityApi, planStatusLabel, type ProductionPlan } from '../../service
 import { personnelApi, type Employee } from '../../services/personnel';
 import { pieceWorkApi, type PieceWork } from '../../services/pieceWork';
 import { processApi, type ProcessRecord, type ProcessStep } from '../../services/process';
+import { styleApi, type StyleSummary } from '../../services/style';
 import { useFactoryStore } from '../../stores/factoryStore';
+import { StylePicker } from '../style/StyleCards';
 import ProcessEditor, { type ProcessInsertRequest } from './ProcessEditor';
 
 const CapacityDetail = () => {
@@ -28,6 +30,12 @@ const CapacityDetail = () => {
   const [error, setError] = useState('');
   const [generateOpen, setGenerateOpen] = useState(false);
   const [pieceOpen, setPieceOpen] = useState(false);
+  const [styleOpen, setStyleOpen] = useState(false);
+  const [styles, setStyles] = useState<StyleSummary[]>([]);
+  const [stylesLoading, setStylesLoading] = useState(false);
+  const [selectedStyleId, setSelectedStyleId] = useState<string | null>(null);
+  const [styleError, setStyleError] = useState('');
+  const [styleSaving, setStyleSaving] = useState(false);
 
   const factoryId = factory?.id;
   const orderedProcesses = sortProcesses(processes);
@@ -83,6 +91,52 @@ const CapacityDetail = () => {
       message.success(generated.matched ? '已匹配工序模板，确认后保存' : `已生成 ${generated.processes.length} 道工序，确认后保存`);
     } catch (err) {
       message.error(readErrorMessage(err, '生成工序失败'));
+    }
+  };
+
+  const openStylePick = async () => {
+    if (orderedProcesses.length > 0) {
+      message.warning('计划里已有工序，不能整表覆盖');
+      return;
+    }
+    setSelectedStyleId(null);
+    setStyleError('');
+    setStyleOpen(true);
+    setStylesLoading(true);
+    try {
+      setStyles(await styleApi.list());
+    } catch (err) {
+      setStyles([]);
+      setStyleError(readErrorMessage(err, '款式加载失败'));
+    } finally {
+      setStylesLoading(false);
+    }
+  };
+
+  const applyStyle = async () => {
+    if (!id) return;
+    if (orderedProcesses.length > 0) {
+      message.warning('计划里已有工序，不能整表覆盖');
+      setStyleOpen(false);
+      return;
+    }
+    if (!selectedStyleId) {
+      setStyleError('请选择款式');
+      return;
+    }
+    setStyleSaving(true);
+    setStyleError('');
+    try {
+      const saved = await processApi.applyStyle(id, selectedStyleId);
+      message.success(saved.message || '已按款式写入工序');
+      setStyleOpen(false);
+      await load();
+    } catch (err) {
+      const text = readErrorMessage(err, '写入工序失败');
+      setStyleError(text);
+      message.error(text);
+    } finally {
+      setStyleSaving(false);
     }
   };
 
@@ -178,12 +232,23 @@ const CapacityDetail = () => {
           <Descriptions.Item label="款式">{[plan.clothingType, plan.craftType, plan.material].filter(Boolean).join(' / ') || '-'}</Descriptions.Item>
         </Descriptions>
       )}
+      {plan?.styleId && (
+        <Alert
+          type="info"
+          showIcon
+          style={{ marginBottom: 16 }}
+          title="工序和默认单价是从款式档案复制来的。在这张计划里改单价，不会改回款式。"
+        />
+      )}
 
       <Card
         title="工序"
         loading={loading}
         extra={canWriteCore && orderedProcesses.length === 0 && (
-          <Button onClick={openGenerate}>生成工序</Button>
+          <Space>
+            <Button onClick={() => { void openStylePick(); }}>从款式写入</Button>
+            <Button onClick={openGenerate}>生成工序</Button>
+          </Space>
         )}
         style={{ marginBottom: 16 }}
       >
@@ -245,6 +310,35 @@ const CapacityDetail = () => {
             ]}
           />
         )}
+      </Modal>
+
+      <Modal
+        title="从款式写入工序"
+        open={styleOpen}
+        onCancel={() => setStyleOpen(false)}
+        onOk={() => { void applyStyle(); }}
+        confirmLoading={styleSaving}
+        okText="写入工序"
+        cancelText="取消"
+        okButtonProps={{ disabled: !selectedStyleId }}
+        width="min(880px, calc(100vw - 32px))"
+      >
+        <Alert
+          type="info"
+          showIcon
+          style={{ marginBottom: 16 }}
+          title="把所选款式当前的工序和默认单价复制到这张还没有工序的计划。之后在计划里改单价，不会改回款式。款式若还没有工序，无法写入。"
+        />
+        {styleError && <Alert title={styleError} type="error" showIcon style={{ marginBottom: 16 }} />}
+        <StylePicker
+          styles={styles}
+          loading={stylesLoading}
+          value={selectedStyleId}
+          onChange={(styleId) => {
+            setSelectedStyleId(styleId);
+            setStyleError('');
+          }}
+        />
       </Modal>
 
       <Modal title="登记计件" open={pieceOpen} onCancel={() => setPieceOpen(false)} onOk={savePiece} okText="保存" cancelText="取消">

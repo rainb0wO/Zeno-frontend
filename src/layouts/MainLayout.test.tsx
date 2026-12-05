@@ -24,7 +24,7 @@ vi.mock('../services/auth', () => ({
   },
 }));
 
-const menuLabels = ['生产看板', '厂区', '部门', '员工', '生产计划', '工资'];
+const menuLabels = ['生产看板', '厂区', '部门', '员工', '款式工艺档案', '生产计划', '工资'];
 
 function matchMediaFor(desktop: boolean) {
   return (query: string) => ({
@@ -50,6 +50,7 @@ function renderAt(path: string) {
               <Route path="factory" element={<div>厂区页</div>} />
               <Route path="department" element={<div>部门页</div>} />
               <Route path="personnel" element={<div>员工页</div>} />
+              <Route path="styles" element={<div>款式页</div>} />
               <Route path="capacity" element={<div>计划页</div>} />
               <Route path="salary" element={<div>工资页</div>} />
             </Route>

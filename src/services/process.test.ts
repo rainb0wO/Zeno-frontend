@@ -119,4 +119,23 @@ describe('processApi unitPrice', () => {
     });
     expect(saved.processes.map((row) => row.unitPrice)).toEqual([0, 1.25]);
   });
+
+  it('copies a style onto an empty plan without sending a process list', async () => {
+    vi.mocked(apiPost).mockResolvedValue({
+      code: 0,
+      message: '已按款式写入工序',
+      count: 1,
+      styleId: 's1',
+      source: 'STYLE',
+      processes: [{ id: 'p', name: '裁剪', unitPrice: '1.50', sortOrder: 0 }],
+    });
+
+    const saved = await processApi.applyStyle('plan-1', 's1');
+
+    expect(apiPost).toHaveBeenCalledWith(endpoints.processes, { planId: 'plan-1', styleId: 's1' });
+    expect(vi.mocked(apiPost).mock.calls.at(-1)?.[1]).not.toHaveProperty('processes');
+    expect(saved.source).toBe('STYLE');
+    expect(saved.count).toBe(1);
+    expect(saved.processes[0].unitPrice).toBe(1.5);
+  });
 });
