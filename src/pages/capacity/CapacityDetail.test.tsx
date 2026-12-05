@@ -89,7 +89,7 @@ describe('CapacityDetail processes', () => {
     });
   });
 
-  it('hides bulk generate once processes exist and still offers a single append', async () => {
+  it('hides bulk generate once processes exist and does not offer add process', async () => {
     listProcesses.mockResolvedValue([
       { id: 'a', name: '裁剪', sortOrder: 0, unitPrice: 1.5 },
       { id: 'b', name: '缝制', sortOrder: 1, unitPrice: 3.8 },
@@ -99,7 +99,10 @@ describe('CapacityDetail processes', () => {
     expect(screen.getByTestId('process-seq-b')).toHaveTextContent('2');
     expect(screen.getByTestId('process-price-a')).toHaveTextContent('1.50 元');
     expect(screen.getByTestId('process-price-b')).toHaveTextContent('3.80 元');
-    expect(screen.getByRole('button', { name: '增加工序' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '裁剪的单价' })).toHaveTextContent('1.50 元');
+    expect(screen.getAllByRole('button', { name: /编\s*辑/ })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: /删\s*除/ })).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: '增加工序' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '生成工序' })).not.toBeInTheDocument();
   });
 
@@ -111,14 +114,15 @@ describe('CapacityDetail processes', () => {
     ]);
     updateProcess.mockRejectedValue(new ApiError(UNIT_PRICE_MESSAGE, 4000, 400));
     renderDetail();
-    await user.click(await screen.findByRole('button', { name: /编\s*辑/ }));
-    const price = screen.getByLabelText('单价');
+    await user.click(await screen.findByRole('button', { name: '裁剪的单价' }));
+    const price = await screen.findByRole('textbox', { name: '裁剪的单价' });
     await user.clear(price);
     await user.type(price, '2.5');
-    await user.click(screen.getByRole('button', { name: /保\s*存/ }));
+    await user.keyboard('{Enter}');
     expect(await screen.findByText(UNIT_PRICE_MESSAGE)).toBeInTheDocument();
     expect(errorToast).toHaveBeenCalledWith(UNIT_PRICE_MESSAGE);
-    expect(updateProcess).toHaveBeenCalledWith('a', expect.objectContaining({ name: '裁剪', unitPrice: 2.5 }));
+    expect(updateProcess).toHaveBeenCalledWith('a', { unitPrice: 2.5 });
+    expect(screen.queryByRole('dialog', { name: '编辑工序' })).not.toBeInTheDocument();
     errorToast.mockRestore();
   });
 
@@ -127,6 +131,6 @@ describe('CapacityDetail processes', () => {
     renderDetail();
     expect(await screen.findByRole('button', { name: '在此增加工序' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '生成工序' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '增加工序' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '增加工序' })).not.toBeInTheDocument();
   });
 });

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, Empty, Form, Input, Modal } from 'antd';
+import { Button, Empty, Form, Input, Modal, type InputRef } from 'antd';
 import { HolderOutlined } from '@ant-design/icons';
 import { readErrorMessage } from '../../domain/apiEnvelope';
 import {
@@ -43,10 +43,8 @@ const unitPriceFieldRule = {
 interface ProcessEditorProps {
   processes: ProcessRecord[];
   canWrite: boolean;
-  /** 父级右上角「增加工序」每次点击加一，在列表末尾打开插入框。 */
-  appendToken: number;
   onInsert: (input: ProcessInsertRequest) => Promise<void>;
-  onUpdate: (id: string, input: ProcessStep) => Promise<void>;
+  onUpdate: (id: string, input: Partial<ProcessStep>) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
   onReorder: (ids: string[]) => Promise<void>;
 }
@@ -68,10 +66,147 @@ function useAllowRowDrag() {
   return allow;
 }
 
+/** 列表里直接改单价。点或聚焦后编辑，失焦或回车保存，Esc 恢复原价。 */
+function ProcessPriceCell({
+  row,
+  canWrite,
+  onSave,
+}: {
+  row: ProcessRecord;
+  canWrite: boolean;
+  onSave: (unitPrice: number) => Promise<void>;
+}) {
+  const savedText = formatUnitPrice(row.unitPrice);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(savedText);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const editingRef = useRef(false);
+  const cancelRef = useRef(false);
+  const savingRef = useRef(false);
+  const inputRef = useRef<InputRef>(null);
+  const errorId = `process-price-error-${row.id}`;
+
+  const begin = () => {
+    if (!canWrite || editingRef.current || savingRef.current) return;
+    editingRef.current = true;
+    cancelRef.current = false;
+    setDraft(savedText);
+    setError(null);
+    setEditing(true);
+  };
+
+  const finish = () => {
+    editingRef.current = false;
+    setEditing(false);
+  };
+
+  const cancel = () => {
+    cancelRef.current = true;
+    setDraft(savedText);
+    setError(null);
+    finish();
+  };
+
+  const commit = async (raw: string) => {
+    if (cancelRef.current) {
+      cancelRef.current = false;
+      return;
+    }
+    if (savingRef.current) return;
+    const invalid = unitPriceError(raw);
+    if (invalid) {
+      setError(invalid);
+      return;
+    }
+    const next = unitPricePatch(row.unitPrice ?? 0, raw);
+    if (next === undefined) {
+      setError(null);
+      setDraft(savedText);
+      finish();
+      return;
+    }
+    savingRef.current = true;
+    setSaving(true);
+    setError(null);
+    try {
+      await onSave(next);
+      finish();
+    } catch (err) {
+      setError(readErrorMessage(err, '保存单价失败'));
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
+  };
+
+  return (
+    <span className="process-price" data-testid={`process-price-${row.id}`}>
+      <span className="process-price-label">单价</span>
+      <span className="process-price-value">
+        {canWrite && editing ? (
+          <Input
+            ref={inputRef}
+            autoFocus
+            className="process-price-input"
+            aria-label={`${row.name}的单价`}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? errorId : undefined}
+            value={draft}
+            inputMode="decimal"
+            autoComplete="off"
+            placeholder="0.00"
+            suffix="元"
+            disabled={saving}
+            status={error ? 'error' : undefined}
+            onChange={(event) => {
+              setDraft(event.target.value);
+              if (error) setError(null);
+            }}
+            onFocus={() => inputRef.current?.select()}
+            onBlur={(event) => {
+              void commit(event.currentTarget.value);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') {
+                event.preventDefault();
+                cancel();
+                return;
+              }
+              if (event.key === 'Enter') {
+                event.preventDefault();
+                inputRef.current?.blur();
+              }
+            }}
+          />
+        ) : canWrite ? (
+          <button
+            type="button"
+            className="process-price-button"
+            aria-label={`${row.name}的单价`}
+            title="修改单价"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={begin}
+            onFocus={begin}
+          >
+            {savedText} 元
+          </button>
+        ) : (
+          <span>{savedText} 元</span>
+        )}
+      </span>
+      {error && (
+        <span id={errorId} className="process-price-error" role="alert">
+          {error}
+        </span>
+      )}
+    </span>
+  );
+}
+
 const ProcessEditor = ({
   processes,
   canWrite,
-  appendToken,
   onInsert,
   onUpdate,
   onDelete,
@@ -89,17 +224,12 @@ const ProcessEditor = ({
   const [rows, setRows] = useState(incoming);
   const dragId = useRef<string | null>(null);
   const allowRowDrag = useAllowRowDrag();
-  const [seenAppend, setSeenAppend] = useState(appendToken);
   const [insertForm] = Form.useForm<ProcessFormValues>();
   const [editForm] = Form.useForm<ProcessFormValues>();
 
   if (incomingKey !== incomingSeen) {
     setIncomingSeen(incomingKey);
     setRows(incoming);
-  }
-  if (appendToken !== seenAppend) {
-    setSeenAppend(appendToken);
-    if (canWrite && appendToken > 0) setInsertAt(rows.length);
   }
 
   const openInsert = (position: number) => {
@@ -142,20 +272,16 @@ const ProcessEditor = ({
     } catch {
       return;
     }
-    const unitPrice = unitPricePatch(editing.unitPrice ?? 0, values.unitPrice);
-    const input: ProcessStep = {
+    const input: Partial<ProcessStep> = {
       name: values.name.trim(),
       description: values.description?.trim() || undefined,
     };
-    if (unitPrice !== undefined) input.unitPrice = unitPrice;
     setSaving(true);
     try {
       await onUpdate(editing.id, input);
       setEditing(null);
-    } catch (err) {
-      if (readErrorMessage(err, '') === UNIT_PRICE_MESSAGE) {
-        editForm.setFields([{ name: 'unitPrice', errors: [UNIT_PRICE_MESSAGE] }]);
-      }
+    } catch {
+      // 名称和说明的失败由上层提示。
     } finally {
       setSaving(false);
     }
@@ -251,10 +377,11 @@ const ProcessEditor = ({
                 <span className="process-seq" data-testid={`process-seq-${row.id}`}>{index + 1}</span>
                 {canWrite && <HolderOutlined className="process-grip" aria-label="拖动调整顺序" />}
                 <span className="process-name" data-testid="process-name">{row.name}</span>
-                <span className="process-price" data-testid={`process-price-${row.id}`}>
-                  <span className="process-price-label">单价</span>
-                  <span>{formatUnitPrice(row.unitPrice)} 元</span>
-                </span>
+                <ProcessPriceCell
+                  row={row}
+                  canWrite={canWrite}
+                  onSave={(unitPrice) => onUpdate(row.id, { unitPrice })}
+                />
                 <span className="process-desc">{row.description || '-'}</span>
                 {canWrite && (
                   <div className="process-actions">
@@ -266,7 +393,6 @@ const ProcessEditor = ({
                         editForm.setFieldsValue({
                           name: row.name,
                           description: row.description,
-                          unitPrice: formatUnitPrice(row.unitPrice),
                         });
                       }}
                     >
@@ -328,14 +454,6 @@ const ProcessEditor = ({
         <Form form={editForm} className="process-form" layout="vertical">
           <Form.Item name="name" label="名称" rules={[{ required: true, message: '请输入工序名称' }]}>
             <Input />
-          </Form.Item>
-          <Form.Item
-            name="unitPrice"
-            label="单价"
-            extra="单位：元。留空则不修改，填 0 表示 0 元。"
-            rules={[unitPriceFieldRule]}
-          >
-            <Input inputMode="decimal" autoComplete="off" placeholder="0.00" suffix="元" />
           </Form.Item>
           <Form.Item name="description" label="说明">
             <Input.TextArea rows={3} />
