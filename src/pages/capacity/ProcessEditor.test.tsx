@@ -1,7 +1,6 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ConfigProvider } from 'antd';
-import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../domain/apiEnvelope';
 import { PROCESS_DELETE_CONFIRM_MS } from '../../domain/processOrder';
@@ -15,30 +14,29 @@ const rows: ProcessRecord[] = [
   { id: 'c', name: '整烫', sortOrder: 2 },
 ];
 
-function renderEditor(processes: ProcessRecord[] = rows) {
+function renderEditor(processes: ProcessRecord[] = rows, canWrite = true) {
   const onInsert = vi.fn().mockResolvedValue(undefined);
   const onUpdate = vi.fn().mockResolvedValue(undefined);
   const onDelete = vi.fn().mockResolvedValue(undefined);
   const onReorder = vi.fn().mockResolvedValue(undefined);
-  function Harness() {
-    const [appendToken, setAppendToken] = useState(0);
-    return (
-      <ConfigProvider theme={{ token: { motion: false } }}>
-        <button type="button" onClick={() => setAppendToken((value) => value + 1)}>增加工序</button>
-        <ProcessEditor
-          processes={processes}
-          canWrite
-          appendToken={appendToken}
-          onInsert={onInsert}
-          onUpdate={onUpdate}
-          onDelete={onDelete}
-          onReorder={onReorder}
-        />
-      </ConfigProvider>
-    );
-  }
-  render(<Harness />);
+  render(
+    <ConfigProvider theme={{ token: { motion: false } }}>
+      <ProcessEditor
+        processes={processes}
+        canWrite={canWrite}
+        onInsert={onInsert}
+        onUpdate={onUpdate}
+        onDelete={onDelete}
+        onReorder={onReorder}
+      />
+    </ConfigProvider>,
+  );
   return { onInsert, onUpdate, onDelete, onReorder };
+}
+
+async function editPrice(user: ReturnType<typeof userEvent.setup>, name: string) {
+  await user.click(screen.getByRole('button', { name: `${name}的单价` }));
+  return screen.findByRole('textbox', { name: `${name}的单价` });
 }
 
 describe('ProcessEditor', () => {
@@ -101,16 +99,9 @@ describe('ProcessEditor', () => {
     expect(screen.getByText('将添加为第 1 道工序')).toBeInTheDocument();
   });
 
-  it('appends from the top-right button and renumbers after a drag', async () => {
-    const user = userEvent.setup();
-    const { onInsert, onReorder } = renderEditor();
-    await user.click(screen.getByRole('button', { name: '增加工序' }));
-    expect(screen.getByText('将添加到列表末尾')).toBeInTheDocument();
-    await user.type(screen.getByLabelText('名称'), '包装');
-    await user.click(screen.getByRole('button', { name: /保\s*存/ }));
-    await waitFor(() => {
-      expect(onInsert).toHaveBeenCalledWith({ position: 3, name: '包装', description: undefined });
-    });
+  it('renumbers after a drag and does not offer a top-level add button', () => {
+    const { onReorder } = renderEditor();
+    expect(screen.queryByRole('button', { name: '增加工序' })).not.toBeInTheDocument();
 
     const cutting = screen.getByText('裁剪').closest('.process-row');
     const sewing = screen.getByText('缝制').closest('.process-row');
@@ -169,35 +160,97 @@ describe('ProcessEditor', () => {
     });
   });
 
-  it('updates the unit price and leaves it out when only the name changes', async () => {
+  it('saves a unit price from the list on enter and on blur', async () => {
+    const user = userEvent.setup();
+    const { onUpdate } = renderEditor([
+      { id: 'a', name: '裁剪', description: '按纸样', unitPrice: 1.5, sortOrder: 0 },
+    ]);
+    const price = await editPrice(user, '裁剪');
+    expect(price).toHaveValue('1.50');
+    await user.clear(price);
+    await user.type(price, '2.5');
+    await user.keyboard('{Enter}');
+    await waitFor(() => {
+      expect(onUpdate).toHaveBeenCalledWith('a', { unitPrice: 2.5 });
+    });
+    expect(screen.queryByRole('dialog', { name: '编辑工序' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '裁剪的单价' })).toHaveTextContent('1.50 元');
+
+    const again = await editPrice(user, '裁剪');
+    await user.clear(again);
+    await user.type(again, '0');
+    await user.tab();
+    await waitFor(() => {
+      expect(onUpdate).toHaveBeenLastCalledWith('a', { unitPrice: 0 });
+    });
+  });
+
+  it('reverts an unsaved price on escape and ignores a cleared or unchanged value', async () => {
+    const user = userEvent.setup();
+    const { onUpdate } = renderEditor([
+      { id: 'a', name: '裁剪', unitPrice: 1.5, sortOrder: 0 },
+    ]);
+    const price = await editPrice(user, '裁剪');
+    await user.clear(price);
+    await user.type(price, '9.9');
+    await user.keyboard('{Escape}');
+    expect(onUpdate).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: '裁剪的单价' })).toHaveTextContent('1.50 元');
+    expect(screen.queryByRole('textbox', { name: '裁剪的单价' })).not.toBeInTheDocument();
+
+    const cleared = await editPrice(user, '裁剪');
+    await user.clear(cleared);
+    await user.keyboard('{Enter}');
+    expect(onUpdate).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: '裁剪的单价' })).toHaveTextContent('1.50 元');
+
+    const same = await editPrice(user, '裁剪');
+    await user.clear(same);
+    await user.type(same, '1.50');
+    await user.keyboard('{Enter}');
+    expect(onUpdate).not.toHaveBeenCalled();
+  });
+
+  it('blocks an inline price outside 0 to 99999999.99 or with more than two decimal places', async () => {
+    const user = userEvent.setup();
+    const { onUpdate } = renderEditor([
+      { id: 'a', name: '裁剪', unitPrice: 1.5, sortOrder: 0 },
+    ]);
+    const price = await editPrice(user, '裁剪');
+    for (const value of ['1.234', '-1', '100000000', 'abc']) {
+      await user.clear(price);
+      await user.type(price, value);
+      await user.keyboard('{Enter}');
+      expect(await screen.findByText(UNIT_PRICE_MESSAGE)).toBeInTheDocument();
+      expect(onUpdate).not.toHaveBeenCalled();
+    }
+
+    await user.clear(price);
+    await user.type(price, '99999999.99');
+    await user.keyboard('{Enter}');
+    await waitFor(() => {
+      expect(onUpdate).toHaveBeenCalledWith('a', { unitPrice: 99999999.99 });
+    });
+  });
+
+  it('edits the name in the dialog and does not send a unit price', async () => {
     const user = userEvent.setup();
     const { onUpdate } = renderEditor([
       { id: 'a', name: '裁剪', description: '按纸样', unitPrice: 1.5, sortOrder: 0 },
     ]);
     await user.click(screen.getByRole('button', { name: /编\s*辑/ }));
-    const price = screen.getByLabelText('单价');
-    expect(price).toHaveValue('1.50');
-    await user.clear(price);
-    await user.type(price, '2.5');
-    await user.click(screen.getByRole('button', { name: /保\s*存/ }));
-    await waitFor(() => {
-      expect(onUpdate).toHaveBeenCalledWith('a', {
-        name: '裁剪',
-        description: '按纸样',
-        unitPrice: 2.5,
-      });
-    });
-
-    await user.click(screen.getByRole('button', { name: /编\s*辑/ }));
+    const dialog = screen.getByRole('dialog', { name: '编辑工序' });
+    expect(within(dialog).getByLabelText('名称')).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('说明')).toBeInTheDocument();
+    expect(within(dialog).queryByLabelText('单价')).not.toBeInTheDocument();
     const name = screen.getByLabelText('名称');
     await user.clear(name);
     await user.type(name, '开裁');
-    expect(screen.getByLabelText('单价')).toHaveValue('1.50');
     await user.click(screen.getByRole('button', { name: /保\s*存/ }));
     await waitFor(() => {
-      expect(onUpdate).toHaveBeenLastCalledWith('a', { name: '开裁', description: '按纸样' });
+      expect(onUpdate).toHaveBeenCalledWith('a', { name: '开裁', description: '按纸样' });
     });
-    expect(onUpdate.mock.calls[1][1]).not.toHaveProperty('unitPrice');
+    expect(onUpdate.mock.calls[0][1]).not.toHaveProperty('unitPrice');
   });
 
   it('keeps each price on its process when the order changes', async () => {
@@ -247,14 +300,39 @@ describe('ProcessEditor', () => {
     const { onUpdate } = renderEditor([
       { id: 'a', name: '裁剪', unitPrice: 1.5, sortOrder: 0 },
     ]);
-    onUpdate.mockRejectedValue(new ApiError(UNIT_PRICE_MESSAGE, 4000, 400));
-    await user.click(screen.getByRole('button', { name: /编\s*辑/ }));
-    const price = screen.getByLabelText('单价');
+    onUpdate.mockRejectedValueOnce(new ApiError(UNIT_PRICE_MESSAGE, 4000, 400));
+    const price = await editPrice(user, '裁剪');
     await user.clear(price);
     await user.type(price, '2');
-    await user.click(screen.getByRole('button', { name: /保\s*存/ }));
-    expect(await screen.findByText(UNIT_PRICE_MESSAGE)).toBeInTheDocument();
-    expect(screen.getByRole('dialog', { name: '编辑工序' })).toBeInTheDocument();
-    expect(onUpdate).toHaveBeenCalledWith('a', expect.objectContaining({ unitPrice: 2 }));
+    await user.keyboard('{Enter}');
+    expect(await screen.findByRole('alert')).toHaveTextContent(UNIT_PRICE_MESSAGE);
+    expect(screen.queryByRole('dialog', { name: '编辑工序' })).not.toBeInTheDocument();
+    expect(onUpdate).toHaveBeenCalledWith('a', { unitPrice: 2 });
+    expect(screen.getByRole('textbox', { name: '裁剪的单价' })).toHaveValue('2');
+  });
+
+  it('shows a Chinese error when saving the price fails', async () => {
+    const user = userEvent.setup();
+    const { onUpdate } = renderEditor([
+      { id: 'a', name: '裁剪', unitPrice: 1.5, sortOrder: 0 },
+    ]);
+    onUpdate.mockRejectedValueOnce(new ApiError('保存单价失败', 5000, 500));
+    const price = await editPrice(user, '裁剪');
+    await user.clear(price);
+    await user.type(price, '4');
+    await user.keyboard('{Enter}');
+    expect(await screen.findByRole('alert')).toHaveTextContent('保存单价失败');
+    expect(onUpdate).toHaveBeenCalledWith('a', { unitPrice: 4 });
+    expect(screen.getByRole('textbox', { name: '裁剪的单价' })).toBeInTheDocument();
+  });
+
+  it('shows the price as text when the list is read only', () => {
+    const { onUpdate } = renderEditor([
+      { id: 'a', name: '裁剪', unitPrice: 1.5, sortOrder: 0 },
+    ], false);
+    expect(screen.getByTestId('process-price-a')).toHaveTextContent('1.50 元');
+    expect(screen.queryByRole('button', { name: '裁剪的单价' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /编\s*辑/ })).not.toBeInTheDocument();
+    expect(onUpdate).not.toHaveBeenCalled();
   });
 });

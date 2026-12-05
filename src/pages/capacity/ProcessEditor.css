@@ -45,11 +45,55 @@
 }
 
 .process-price {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
   font-variant-numeric: tabular-nums;
+}
+
+.process-price-value {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .process-price-label {
   display: none;
+}
+
+.process-price-error {
+  color: #ff4d4f;
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: normal;
+}
+
+button.process-price-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  margin: 0;
+  padding: 2px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  cursor: text;
+  text-align: left;
+}
+
+button.process-price-button:hover,
+button.process-price-button:focus-visible {
+  border-color: var(--brand-teal-line);
+  background: var(--brand-teal-soft);
+  outline: none;
+}
+
+.process-price-value .ant-input-affix-wrapper {
+  width: 100%;
 }
 
 .process-name {
@@ -114,13 +158,13 @@ button.process-slot.is-visible {
 
   .process-head,
   .process-row {
-    grid-template-columns: 56px 28px minmax(96px, 1.1fr) minmax(108px, 0.8fr) minmax(120px, 1.4fr) auto;
+    grid-template-columns: 56px 28px minmax(96px, 1.1fr) minmax(148px, 0.9fr) minmax(120px, 1.4fr) auto;
     min-width: 720px;
   }
 
   .process-editor.is-readonly .process-head,
   .process-editor.is-readonly .process-row {
-    grid-template-columns: 56px minmax(96px, 1.1fr) minmax(108px, 0.8fr) minmax(120px, 1.4fr);
+    grid-template-columns: 56px minmax(96px, 1.1fr) minmax(120px, 0.8fr) minmax(120px, 1.4fr);
     min-width: 520px;
   }
 }
@@ -172,14 +216,31 @@ button.process-slot.is-visible {
   .process-grip { display: none; }
 
   .process-price {
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 12px;
+    row-gap: 4px;
+    align-items: center;
   }
 
   .process-price-label {
     display: inline;
     color: rgba(0, 0, 0, 0.45);
+  }
+
+  .process-price-value {
+    justify-self: end;
+    width: min(100%, 180px);
+  }
+
+  .process-price-error {
+    grid-column: 1 / -1;
+  }
+
+  button.process-price-button {
+    min-height: 44px;
+    min-width: 96px;
+    justify-content: flex-end;
   }
 }
 
@@ -196,7 +257,9 @@ button.process-slot.is-visible {
 
   .process-form .ant-input,
   .process-form .ant-input-affix-wrapper,
-  .process-form textarea.ant-input {
+  .process-form textarea.ant-input,
+  .process-price-value .ant-input,
+  .process-price-value .ant-input-affix-wrapper {
     min-height: 44px;
   }
 }

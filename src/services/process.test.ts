@@ -76,6 +76,11 @@ describe('processApi unitPrice', () => {
       name: '裁剪改',
       unitPrice: 2.5,
     });
+
+    await processApi.update('a', { unitPrice: 0.8 });
+    expect(apiPut).toHaveBeenLastCalledWith(endpoints.process('a'), { unitPrice: 0.8 });
+    expect(vi.mocked(apiPut).mock.calls[2][1]).not.toHaveProperty('name');
+    expect(vi.mocked(apiPut).mock.calls[2][1]).not.toHaveProperty('description');
   });
 
   it('reorders with process ids only, so prices stay where they are', async () => {

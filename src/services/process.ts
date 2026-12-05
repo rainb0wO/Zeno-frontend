@@ -46,8 +46,9 @@ function normalizeProcess(row: ProcessRecord): ProcessRecord {
   return { ...row, unitPrice: parsed?.value };
 }
 
-function writeStep(step: ProcessStep): ProcessStep {
-  const body: ProcessStep = { name: step.name };
+function writeStep(step: Partial<ProcessStep>): Partial<ProcessStep> {
+  const body: Partial<ProcessStep> = {};
+  if (step.name !== undefined) body.name = step.name;
   if (step.description !== undefined) body.description = step.description;
   if (step.unitPrice !== undefined) body.unitPrice = step.unitPrice;
   return body;
@@ -59,7 +60,7 @@ function writeStep(step: ProcessStep): ProcessStep {
  * - POST /processes                         仅首稿 { planId, processes }。已有工序时后端拒绝覆盖
  * - POST /processes/plan/:planId/insert     { name, description?, position, unitPrice? }，position 从 0 起
  * - PUT  /processes/plan/:planId/order      { processIds }，只改顺序，不改单价
- * - PUT  /processes/:id                     没带的字段保持原值；改单价时才带 unitPrice
+ * - PUT  /processes/:id                     没带的字段保持原值；只改单价时可以只带 unitPrice
  * - DELETE /processes/:id                   删除工序，并级联删除该工序下的计件
  */
 export const processApi = {
@@ -109,7 +110,7 @@ export const processApi = {
     };
   },
 
-  update: async (id: string, input: ProcessStep) => {
+  update: async (id: string, input: Partial<ProcessStep>) => {
     const result = await apiPut(endpoints.process(id), writeStep(input));
     return result.message;
   },

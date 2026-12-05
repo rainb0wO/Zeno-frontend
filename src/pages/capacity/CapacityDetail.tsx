@@ -28,7 +28,6 @@ const CapacityDetail = () => {
   const [error, setError] = useState('');
   const [generateOpen, setGenerateOpen] = useState(false);
   const [pieceOpen, setPieceOpen] = useState(false);
-  const [appendToken, setAppendToken] = useState(0);
 
   const factoryId = factory?.id;
   const orderedProcesses = sortProcesses(processes);
@@ -117,7 +116,7 @@ const CapacityDetail = () => {
     }
   };
 
-  const updateProcess = async (processId: string, input: ProcessStep) => {
+  const updateProcess = async (processId: string, input: Partial<ProcessStep>) => {
     try {
       message.success(await processApi.update(processId, input));
       await load();
@@ -183,18 +182,14 @@ const CapacityDetail = () => {
       <Card
         title="工序"
         loading={loading}
-        extra={canWriteCore && (
-          <Space wrap>
-            {orderedProcesses.length === 0 && <Button onClick={openGenerate}>生成工序</Button>}
-            <Button type="primary" onClick={() => setAppendToken((value) => value + 1)}>增加工序</Button>
-          </Space>
+        extra={canWriteCore && orderedProcesses.length === 0 && (
+          <Button onClick={openGenerate}>生成工序</Button>
         )}
         style={{ marginBottom: 16 }}
       >
         <ProcessEditor
           processes={orderedProcesses}
           canWrite={canWriteCore}
-          appendToken={appendToken}
           onInsert={insertProcess}
           onUpdate={updateProcess}
           onDelete={deleteProcess}
