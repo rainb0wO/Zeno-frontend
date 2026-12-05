@@ -38,9 +38,18 @@
 }
 
 .process-name,
-.process-desc {
+.process-desc,
+.process-price {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.process-price {
+  font-variant-numeric: tabular-nums;
+}
+
+.process-price-label {
+  display: none;
 }
 
 .process-name {
@@ -105,14 +114,14 @@ button.process-slot.is-visible {
 
   .process-head,
   .process-row {
-    grid-template-columns: 56px 28px minmax(120px, 1.2fr) minmax(140px, 1.6fr) auto;
-    min-width: 640px;
+    grid-template-columns: 56px 28px minmax(96px, 1.1fr) minmax(108px, 0.8fr) minmax(120px, 1.4fr) auto;
+    min-width: 720px;
   }
 
   .process-editor.is-readonly .process-head,
   .process-editor.is-readonly .process-row {
-    grid-template-columns: 56px minmax(120px, 1.2fr) minmax(140px, 1.6fr);
-    min-width: 480px;
+    grid-template-columns: 56px minmax(96px, 1.1fr) minmax(108px, 0.8fr) minmax(120px, 1.4fr);
+    min-width: 520px;
   }
 }
 
@@ -141,6 +150,7 @@ button.process-slot.is-visible {
     grid-template-columns: auto minmax(0, 1fr);
     grid-template-areas:
       "seq name"
+      "price price"
       "desc desc"
       "actions actions";
     min-width: 0;
@@ -150,14 +160,27 @@ button.process-slot.is-visible {
   .process-editor.is-readonly .process-row {
     grid-template-areas:
       "seq name"
+      "price price"
       "desc desc";
   }
 
   .process-seq { grid-area: seq; }
   .process-name { grid-area: name; }
   .process-desc { grid-area: desc; }
+  .process-price { grid-area: price; }
   .process-actions { grid-area: actions; }
   .process-grip { display: none; }
+
+  .process-price {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .process-price-label {
+    display: inline;
+    color: rgba(0, 0, 0, 0.45);
+  }
 }
 
 @media (max-width: 767px), (hover: none), (pointer: coarse) {
@@ -169,5 +192,11 @@ button.process-slot.is-visible {
     border-color: #91caff;
     background: #f0f7ff;
     font-size: 15px;
+  }
+
+  .process-form .ant-input,
+  .process-form .ant-input-affix-wrapper,
+  .process-form textarea.ant-input {
+    min-height: 44px;
   }
 }

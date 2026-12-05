@@ -1,11 +1,14 @@
 import { requireList } from '../domain/apiEnvelope';
 import { sortProcesses } from '../domain/processOrder';
+import { parseUnitPrice } from '../domain/unitPrice';
 import { apiDelete, apiGet, apiPost, apiPut } from './http';
 import { endpoints } from './endpoints';
 
 export interface ProcessStep {
   name: string;
   description?: string;
+  /** 这张计划上这道工序的单价，人民币元。创建时不传则后端记 0；更新时不传则保留原价。 */
+  unitPrice?: number;
 }
 
 export interface ProcessRecord extends ProcessStep {
@@ -32,21 +35,37 @@ export interface ProcessInsertInput {
   description?: string;
   /** 0 起的插入下标。0 插到最前，等于当前条数时追加到末尾。 */
   position: number;
+  /** 不传则后端记 0。 */
+  unitPrice?: number;
+}
+
+function normalizeProcess(row: ProcessRecord): ProcessRecord {
+  const raw = (row as { unitPrice?: unknown }).unitPrice;
+  if (raw === undefined || raw === null) return row;
+  const parsed = parseUnitPrice(raw);
+  return { ...row, unitPrice: parsed?.value };
+}
+
+function writeStep(step: ProcessStep): ProcessStep {
+  const body: ProcessStep = { name: step.name };
+  if (step.description !== undefined) body.description = step.description;
+  if (step.unitPrice !== undefined) body.unitPrice = step.unitPrice;
+  return body;
 }
 
 /**
- * 工序资源。插入和排序对齐后端尚未合并的约定：
+ * 工序资源。单价属于这张计划上的这道工序，不在工序模板上。
  * - GET  /processes/plan/:planId
  * - POST /processes                         仅首稿 { planId, processes }。已有工序时后端拒绝覆盖
- * - POST /processes/plan/:planId/insert     { name, description?, position }，position 从 0 起
- * - PUT  /processes/plan/:planId/order      { processIds }，必须是该计划当前全部工序
- * - PUT  /processes/:id                     修改名称和说明
+ * - POST /processes/plan/:planId/insert     { name, description?, position, unitPrice? }，position 从 0 起
+ * - PUT  /processes/plan/:planId/order      { processIds }，只改顺序，不改单价
+ * - PUT  /processes/:id                     没带的字段保持原值；改单价时才带 unitPrice
  * - DELETE /processes/:id                   删除工序，并级联删除该工序下的计件
  */
 export const processApi = {
   listByPlan: async (planId: string) => {
     const result = await apiGet<{ processes: ProcessRecord[] }>(endpoints.planProcesses(planId));
-    return sortProcesses(requireList<ProcessRecord>(result, 'processes'));
+    return sortProcesses(requireList<ProcessRecord>(result, 'processes').map(normalizeProcess));
   },
 
   insert: async (planId: string, input: ProcessInsertInput) => {
@@ -54,9 +73,10 @@ export const processApi = {
       name: input.name,
       description: input.description,
       position: input.position,
+      ...(input.unitPrice !== undefined ? { unitPrice: input.unitPrice } : {}),
     });
     if (!result.process?.id) throw new Error('响应缺少 process');
-    return { message: result.message, process: result.process };
+    return { message: result.message, process: normalizeProcess(result.process) };
   },
 
   reorder: async (planId: string, processIds: string[]) => {
@@ -80,13 +100,17 @@ export const processApi = {
   save: async (planId: string, processes: ProcessStep[]) => {
     const result = await apiPost<{ count: number; processes: ProcessRecord[] }>(endpoints.processes, {
       planId,
-      processes,
+      processes: processes.map(writeStep),
     });
-    return { message: result.message, count: result.count, processes: requireList<ProcessRecord>(result, 'processes') };
+    return {
+      message: result.message,
+      count: result.count,
+      processes: requireList<ProcessRecord>(result, 'processes').map(normalizeProcess),
+    };
   },
 
   update: async (id: string, input: ProcessStep) => {
-    const result = await apiPut(endpoints.process(id), input);
+    const result = await apiPut(endpoints.process(id), writeStep(input));
     return result.message;
   },
 

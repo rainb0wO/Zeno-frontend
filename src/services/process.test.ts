@@ -1,0 +1,117 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { endpoints } from './endpoints';
+import { apiGet, apiPost, apiPut } from './http';
+import { processApi } from './process';
+
+vi.mock('./http', () => ({
+  apiGet: vi.fn(),
+  apiPost: vi.fn(),
+  apiPut: vi.fn(),
+  apiDelete: vi.fn(),
+}));
+
+describe('processApi unitPrice', () => {
+  beforeEach(() => {
+    vi.mocked(apiGet).mockReset();
+    vi.mocked(apiPost).mockReset();
+    vi.mocked(apiPut).mockReset();
+  });
+
+  it('reads unitPrice numbers from the plan process list', async () => {
+    vi.mocked(apiGet).mockResolvedValue({
+      code: 0,
+      message: 'ok',
+      processes: [
+        { id: 'b', name: '缝制', unitPrice: '3.80', sortOrder: 1 },
+        { id: 'a', name: '裁剪', unitPrice: 1.5, sortOrder: 0 },
+      ],
+    });
+
+    const rows = await processApi.listByPlan('plan-1');
+
+    expect(apiGet).toHaveBeenCalledWith(endpoints.planProcesses('plan-1'));
+    expect(rows.map((row) => [row.id, row.unitPrice])).toEqual([
+      ['a', 1.5],
+      ['b', 3.8],
+    ]);
+  });
+
+  it('sends the entered price on insert and omits it when the user left it blank', async () => {
+    vi.mocked(apiPost).mockResolvedValue({
+      code: 0,
+      message: '工序已插入',
+      process: { id: 'c', name: '锁边', unitPrice: 0.8, sortOrder: 1 },
+    });
+
+    const saved = await processApi.insert('plan-1', { name: '锁边', position: 1, description: '包边', unitPrice: 0.8 });
+    expect(apiPost).toHaveBeenCalledWith(endpoints.planProcessInsert('plan-1'), {
+      name: '锁边',
+      description: '包边',
+      position: 1,
+      unitPrice: 0.8,
+    });
+    expect(saved.process.unitPrice).toBe(0.8);
+
+    await processApi.insert('plan-1', { name: '预缩', position: 0 });
+    expect(apiPost).toHaveBeenLastCalledWith(endpoints.planProcessInsert('plan-1'), {
+      name: '预缩',
+      description: undefined,
+      position: 0,
+    });
+    expect(vi.mocked(apiPost).mock.calls[1][1]).not.toHaveProperty('unitPrice');
+  });
+
+  it('sends unitPrice only when an update includes it', async () => {
+    vi.mocked(apiPut).mockResolvedValue({ code: 0, message: '工序更新成功' });
+
+    await processApi.update('a', { name: '裁剪改', description: '按纸样' });
+    expect(apiPut).toHaveBeenCalledWith(endpoints.process('a'), {
+      name: '裁剪改',
+      description: '按纸样',
+    });
+    expect(vi.mocked(apiPut).mock.calls[0][1]).not.toHaveProperty('unitPrice');
+
+    await processApi.update('a', { name: '裁剪改', unitPrice: 2.5 });
+    expect(apiPut).toHaveBeenLastCalledWith(endpoints.process('a'), {
+      name: '裁剪改',
+      unitPrice: 2.5,
+    });
+  });
+
+  it('reorders with process ids only, so prices stay where they are', async () => {
+    vi.mocked(apiPut).mockResolvedValue({ code: 0, message: '工序顺序已更新' });
+
+    await processApi.reorder('plan-1', ['b', 'a']);
+
+    expect(apiPut).toHaveBeenCalledWith(endpoints.planProcessOrder('plan-1'), {
+      processIds: ['b', 'a'],
+    });
+    expect(vi.mocked(apiPut).mock.calls[0][1]).not.toHaveProperty('unitPrice');
+  });
+
+  it('keeps template drafts unpriced and forwards a price when one was entered', async () => {
+    vi.mocked(apiPost).mockResolvedValue({
+      code: 0,
+      message: '工序创建成功',
+      count: 2,
+      processes: [
+        { id: 'a', name: '裁剪', unitPrice: 0 },
+        { id: 'b', name: '缝制', unitPrice: 1.25 },
+      ],
+    });
+
+    const saved = await processApi.save('plan-1', [
+      { name: '裁剪', description: '按纸样' },
+      { name: '缝制', unitPrice: 1.25 },
+    ]);
+
+    expect(apiPost).toHaveBeenCalledWith(endpoints.processes, {
+      planId: 'plan-1',
+      processes: [
+        { name: '裁剪', description: '按纸样' },
+        { name: '缝制', unitPrice: 1.25 },
+      ],
+    });
+    expect(saved.processes.map((row) => row.unitPrice)).toEqual([0, 1.25]);
+  });
+});
