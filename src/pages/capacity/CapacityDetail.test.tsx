@@ -5,9 +5,12 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../domain/apiEnvelope';
 import { UNIT_PRICE_MESSAGE } from '../../domain/unitPrice';
+import { processApi } from '../../services/process';
 import { useFactoryStore } from '../../stores/factoryStore';
 import { useUserStore } from '../../stores/userStore';
 import CapacityDetail from './CapacityDetail';
+
+const REPLACE_CONFIRM_TEXT = '将替换全部现有工序，并且这些工序下已有计件会一并删除。';
 
 const getPlan = vi.hoisted(() => vi.fn());
 const listProcesses = vi.hoisted(() => vi.fn());
@@ -33,6 +36,7 @@ vi.mock('../../services/process', () => ({
     remove: vi.fn(),
     generate: vi.fn(),
     save: vi.fn(),
+    replace: vi.fn(),
     applyStyle: (...args: unknown[]) => applyStyle(...args),
   },
 }));
@@ -81,6 +85,9 @@ describe('CapacityDetail processes', () => {
     listPieces.mockReset();
     listEmployees.mockReset();
     applyStyle.mockReset();
+    vi.mocked(processApi.generate).mockReset();
+    vi.mocked(processApi.save).mockReset();
+    vi.mocked(processApi.replace).mockReset();
     listStyles.mockReset();
     listStyles.mockResolvedValue([]);
     getPlan.mockResolvedValue({
@@ -102,11 +109,35 @@ describe('CapacityDetail processes', () => {
     });
   });
 
-  it('hides bulk generate once processes exist and does not offer add process', async () => {
+  it('offers regenerate once processes exist and does not offer style overwrite', async () => {
+    const user = userEvent.setup();
+    const successToast = vi.spyOn(message, 'success').mockImplementation(() => ({}) as never);
+    getPlan.mockResolvedValue({
+      id: 'plan-1',
+      productName: '圆领T恤',
+      targetQty: 100,
+      startDate: '2026-12-01',
+      endDate: '2026-12-20',
+      status: 'IN_PROGRESS',
+      clothingType: 'T恤',
+      craftType: '平缝',
+      material: '棉',
+    });
     listProcesses.mockResolvedValue([
       { id: 'a', name: '裁剪', sortOrder: 0, unitPrice: 1.5 },
       { id: 'b', name: '缝制', sortOrder: 1, unitPrice: 3.8 },
     ]);
+    vi.mocked(processApi.generate).mockResolvedValue({
+      processes: [{ name: '预缩处理', description: '防止成衣后缩水' }],
+      matched: true,
+      source: 'template',
+      message: 'ok',
+    });
+    vi.mocked(processApi.replace).mockResolvedValue({
+      message: '已重新生成工序',
+      count: 1,
+      processes: [{ id: 'draft-1', name: '预缩处理', description: '防止成衣后缩水', sortOrder: 0, unitPrice: 0 }],
+    });
     renderDetail();
     expect(await screen.findByTestId('process-seq-a')).toHaveTextContent('1');
     expect(screen.getByTestId('process-seq-b')).toHaveTextContent('2');
@@ -116,8 +147,38 @@ describe('CapacityDetail processes', () => {
     expect(screen.getAllByRole('button', { name: /编\s*辑/ })).toHaveLength(2);
     expect(screen.getAllByRole('button', { name: /删\s*除/ })).toHaveLength(2);
     expect(screen.queryByRole('button', { name: '增加工序' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: '生成工序' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '从款式写入' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '生成工序' })).not.toBeInTheDocument();
+
+    const regenerate = screen.getByRole('button', { name: '重新生成' });
+    expect(regenerate).toBeEnabled();
+    await user.click(regenerate);
+    const preview = await screen.findByRole('dialog', { name: '生成并保存工序' });
+    expect(preview).not.toHaveTextContent('不能整表覆盖');
+    await user.click(screen.getByRole('button', { name: '生成预览' }));
+    expect(await screen.findByText('预缩处理')).toBeInTheDocument();
+    const saveDraft = screen.getByRole('button', { name: '保存到计划' });
+    expect(saveDraft).toBeEnabled();
+    await user.click(saveDraft);
+
+    const confirm = await screen.findByRole('alertdialog', { name: '确认重新生成' });
+    expect(confirm).toHaveTextContent(REPLACE_CONFIRM_TEXT);
+    await user.click(screen.getByRole('button', { name: /取\s*消/ }));
+    expect(processApi.replace).not.toHaveBeenCalled();
+    expect(processApi.save).not.toHaveBeenCalled();
+    expect(applyStyle).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alertdialog', { name: '确认重新生成' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: '保存到计划' }));
+    await user.click(await screen.findByRole('button', { name: '确认替换' }));
+    expect(processApi.replace).toHaveBeenCalledTimes(1);
+    expect(processApi.replace).toHaveBeenCalledWith('plan-1', {
+      processes: [{ name: '预缩处理', description: '防止成衣后缩水' }],
+    });
+    expect(processApi.save).not.toHaveBeenCalled();
+    expect(successToast).toHaveBeenCalledWith('已重新生成工序');
+    expect(screen.queryByRole('dialog', { name: '生成并保存工序' })).not.toBeInTheDocument();
+    successToast.mockRestore();
   });
 
   it('shows the backend price error when saving a rejected unitPrice', async () => {
@@ -140,13 +201,49 @@ describe('CapacityDetail processes', () => {
     errorToast.mockRestore();
   });
 
-  it('keeps generate for the first draft when the plan has no processes', async () => {
+  it('keeps generate and style write for the first draft when the plan has no processes', async () => {
+    const user = userEvent.setup();
+    getPlan.mockResolvedValue({
+      id: 'plan-1',
+      productName: '圆领T恤',
+      targetQty: 100,
+      startDate: '2026-12-01',
+      endDate: '2026-12-20',
+      status: 'IN_PROGRESS',
+      clothingType: 'T恤',
+      craftType: '平缝',
+      material: '棉',
+    });
     listProcesses.mockResolvedValue([]);
+    vi.mocked(processApi.generate).mockResolvedValue({
+      processes: [{ name: '预缩处理', description: '防止成衣后缩水' }],
+      matched: true,
+      source: 'template',
+      message: 'ok',
+    });
+    vi.mocked(processApi.save).mockResolvedValue({
+      message: '工序已保存',
+      count: 1,
+      processes: [{ id: 'draft-1', name: '预缩处理', description: '防止成衣后缩水', sortOrder: 0, unitPrice: 0 }],
+    });
     renderDetail();
     expect(await screen.findByRole('button', { name: '在此增加工序' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '生成工序' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '从款式写入' })).toBeInTheDocument();
+    const generate = screen.getByRole('button', { name: '生成工序' });
+    expect(generate).toBeEnabled();
+    expect(screen.getByRole('button', { name: '从款式写入' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: '重新生成' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '增加工序' })).not.toBeInTheDocument();
+
+    await user.click(generate);
+    expect(await screen.findByRole('dialog', { name: '生成并保存工序' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '生成预览' }));
+    expect(await screen.findByText('预缩处理')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '保存到计划' }));
+    expect(processApi.save).toHaveBeenCalledWith('plan-1', [
+      { name: '预缩处理', description: '防止成衣后缩水' },
+    ]);
+    expect(processApi.replace).not.toHaveBeenCalled();
+    expect(screen.queryByText(REPLACE_CONFIRM_TEXT)).not.toBeInTheDocument();
   });
 
   it('writes processes from a style card and shows the backend message when that style has none', async () => {
@@ -182,5 +279,52 @@ describe('CapacityDetail processes', () => {
     expect(applyStyle).toHaveBeenCalledWith('plan-1', 's1');
     expect(applyStyle.mock.calls[0]).toHaveLength(2);
     expect(await screen.findByText('该款式还没有工序，无法写入生产计划')).toBeInTheDocument();
+  });
+
+  it('shows generate actions only to roles that can write the plan', async () => {
+    listProcesses.mockResolvedValue([
+      { id: 'a', name: '裁剪', sortOrder: 0, unitPrice: 1.5 },
+    ]);
+    useUserStore.setState({
+      user: { id: 'u1', username: 'manager', role: 'MANAGER', factoryId: 'f1' },
+      role: 'MANAGER',
+    });
+    const managerView = renderDetail();
+    expect(await screen.findByText('裁剪')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '重新生成' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: '从款式写入' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '生成工序' })).not.toBeInTheDocument();
+    managerView.unmount();
+
+    listProcesses.mockResolvedValue([]);
+    const managerEmpty = renderDetail();
+    expect(await screen.findByRole('button', { name: '生成工序' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: '从款式写入' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: '重新生成' })).not.toBeInTheDocument();
+    managerEmpty.unmount();
+
+    for (const role of ['USER', 'HR'] as const) {
+      useUserStore.setState({
+        user: { id: 'u1', username: 'reader', role, factoryId: 'f1' },
+        role,
+      });
+      listProcesses.mockResolvedValue([
+        { id: 'a', name: '裁剪', sortOrder: 0, unitPrice: 1.5 },
+      ]);
+      const filled = renderDetail();
+      expect(await screen.findByText('裁剪')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: '重新生成' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: '生成工序' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: '从款式写入' })).not.toBeInTheDocument();
+      filled.unmount();
+
+      listProcesses.mockResolvedValue([]);
+      const empty = renderDetail();
+      expect(await screen.findByText('还没有工序')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: '生成工序' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: '从款式写入' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: '重新生成' })).not.toBeInTheDocument();
+      empty.unmount();
+    }
   });
 });

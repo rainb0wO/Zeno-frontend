@@ -27,6 +27,7 @@ export const endpoints = {
   plan: (id: string) => `/capacity/production-plans/${id}`,
   generateProcesses: '/processes/generate',
   processes: '/processes',
+  replaceProcesses: '/processes/replace',
   process: (id: string) => `/processes/${id}`,
   planProcesses: (planId: string) => `/processes/plan/${planId}`,
   planProcessInsert: (planId: string) => `/processes/plan/${planId}/insert`,
