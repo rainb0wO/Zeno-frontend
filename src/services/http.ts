@@ -1,8 +1,9 @@
-import axios, { type AxiosError, type AxiosRequestConfig } from 'axios';
+import axios, { type AxiosError, type AxiosRequestConfig, type AxiosHeaders } from 'axios';
 import { message } from 'antd';
 import { ApiError, unwrapEnvelope, type ApiEnvelope } from '../domain/apiEnvelope';
+import { apiBaseUrl } from './apiBase';
 
-const BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
+const BASE_URL = apiBaseUrl;
 
 interface RequestOptions extends AxiosRequestConfig {
   skipErrorToast?: boolean;
@@ -93,4 +94,23 @@ export function apiPut<T extends object>(url: string, data?: unknown, options?: 
 
 export function apiDelete<T extends object>(url: string, options?: RequestOptions) {
   return send<T>({ ...options, url, method: 'DELETE' });
+}
+
+function dropJsonContentType(headers: AxiosHeaders) {
+  headers.delete('Content-Type');
+  return headers;
+}
+
+/** multipart。字段由调用方放进 FormData。不要带 application/json，否则文件会被当成 JSON。 */
+export function apiUpload<T extends object>(url: string, data: FormData, options?: RequestOptions) {
+  return send<T>({
+    ...options,
+    url,
+    method: 'POST',
+    data,
+    transformRequest: [(body, headers) => {
+      dropJsonContentType(headers);
+      return body;
+    }],
+  });
 }

@@ -4,9 +4,12 @@ import AppTable from '../../components/AppTable';
 import { useNavigate } from 'react-router-dom';
 import dayjs from 'dayjs';
 import { readErrorMessage } from '../../domain/apiEnvelope';
+import { productionPlanCreatedText } from '../../domain/styleArchive';
 import { useAccess } from '../../hooks/useAccess';
 import { capacityApi, planStatusLabel, type PlanInput, type ProductionPlan } from '../../services/capacity';
+import { styleApi, type StyleSummary } from '../../services/style';
 import { useFactoryStore } from '../../stores/factoryStore';
+import { StylePicker } from '../style/StyleCards';
 
 interface PlanForm {
   productName: string;
@@ -28,6 +31,10 @@ const CapacityPage = () => {
   const [error, setError] = useState('');
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [styles, setStyles] = useState<StyleSummary[]>([]);
+  const [stylesLoading, setStylesLoading] = useState(false);
+  const [stylesError, setStylesError] = useState('');
+  const [selectedStyleId, setSelectedStyleId] = useState<string | null>(null);
 
   const factoryId = factory?.id;
   const load = useCallback(async () => {
@@ -47,9 +54,34 @@ const CapacityPage = () => {
     void load();
   }, [load]);
 
+  const loadStyles = async () => {
+    setStylesLoading(true);
+    setStylesError('');
+    try {
+      setStyles(await styleApi.list());
+    } catch (err) {
+      setStyles([]);
+      setStylesError(readErrorMessage(err, '款式加载失败'));
+    } finally {
+      setStylesLoading(false);
+    }
+  };
+
+  const openCreate = () => {
+    form.resetFields();
+    setSelectedStyleId(null);
+    setOpen(true);
+    void loadStyles();
+  };
+
   const submit = async () => {
     if (!factory?.id) return;
-    const values = await form.validateFields();
+    let values: PlanForm;
+    try {
+      values = await form.validateFields();
+    } catch {
+      return;
+    }
     const input: PlanInput = {
       productName: values.productName.trim(),
       targetQty: values.targetQty,
@@ -59,11 +91,15 @@ const CapacityPage = () => {
       clothingType: values.clothingType?.trim(),
       craftType: values.craftType?.trim(),
       material: values.material?.trim(),
+      ...(selectedStyleId ? { styleId: selectedStyleId } : {}),
     };
     setSaving(true);
     try {
       const created = await capacityApi.create(input);
-      message.success(created.message);
+      message.success(productionPlanCreatedText(
+        created.message,
+        selectedStyleId ? created.copiedProcessCount ?? 0 : undefined,
+      ));
       setOpen(false);
       await load();
     } catch (err) {
@@ -79,7 +115,7 @@ const CapacityPage = () => {
     <div className="page-container">
       <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between' }}>
         <h1>生产计划</h1>
-        {canWriteCore && <Button type="primary" onClick={() => { form.resetFields(); setOpen(true); }}>新建计划</Button>}
+        {canWriteCore && <Button type="primary" onClick={openCreate}>新建计划</Button>}
       </div>
       {error && <Alert title={error} type="error" showIcon style={{ marginBottom: 16 }} />}
       <AppTable
@@ -116,8 +152,26 @@ const CapacityPage = () => {
           },
         ]}
       />
-      <Modal title="新建生产计划" open={open} onCancel={() => setOpen(false)} onOk={submit} confirmLoading={saving} okText="保存" cancelText="取消">
+      <Modal
+        title="新建生产计划"
+        open={open}
+        onCancel={() => setOpen(false)}
+        onOk={submit}
+        confirmLoading={saving}
+        okText="保存"
+        cancelText="取消"
+        width="min(880px, calc(100vw - 32px))"
+      >
         <Form form={form} layout="vertical">
+          <Form.Item label="款式" extra="可选。选中后，新建计划会复制该款式的工序和默认单价。之后改款式不会改这张计划，计划上的单价仍可修改。">
+            {stylesError && <Alert title={stylesError} type="error" showIcon style={{ marginBottom: 8 }} />}
+            <StylePicker
+              styles={styles}
+              loading={stylesLoading}
+              value={selectedStyleId}
+              onChange={setSelectedStyleId}
+            />
+          </Form.Item>
           <Form.Item name="productName" label="产品名称" rules={[{ required: true, message: '请输入产品名称' }]}><Input /></Form.Item>
           <Form.Item name="targetQty" label="目标产量" rules={[{ required: true, message: '请输入目标产量' }]}><InputNumber min={1} style={{ width: '100%' }} /></Form.Item>
           <Form.Item name="range" label="起止日期" rules={[{ required: true, message: '请选择日期' }]}><DatePicker.RangePicker inputReadOnly style={{ width: '100%' }} /></Form.Item>

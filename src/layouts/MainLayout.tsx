@@ -11,6 +11,7 @@ import {
   UserOutlined,
   BarChartOutlined,
   FundOutlined,
+  SkinOutlined,
 } from '@ant-design/icons';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { authApi } from '../services/auth';
@@ -42,6 +43,7 @@ const menuItems = [
   { key: '/factory', label: '厂区', icon: <BuildOutlined aria-hidden /> },
   { key: '/department', label: '部门', icon: <ApartmentOutlined aria-hidden /> },
   { key: '/personnel', label: '员工', icon: <TeamOutlined aria-hidden /> },
+  { key: '/styles', label: '款式工艺档案', icon: <SkinOutlined aria-hidden /> },
   { key: '/capacity', label: '生产计划', icon: <BarChartOutlined aria-hidden /> },
   { key: '/salary', label: '工资', icon: <DollarOutlined aria-hidden /> },
 ];
