@@ -54,10 +54,26 @@ function writeStep(step: Partial<ProcessStep>): Partial<ProcessStep> {
   return body;
 }
 
+export type ProcessReplaceInput =
+  | { styleId: string; processes?: undefined }
+  | { processes: ProcessStep[]; styleId?: undefined };
+
+function replaceRequestBody(planId: string, input: { styleId?: string; processes?: ProcessStep[] }) {
+  const styleId = typeof input.styleId === 'string' ? input.styleId.trim() : '';
+  const hasStyle = styleId.length > 0;
+  const hasProcesses = Array.isArray(input.processes);
+  if (hasStyle === hasProcesses) {
+    throw new Error('请只传 styleId 或 processes');
+  }
+  if (hasStyle) return { planId, styleId };
+  return { planId, processes: (input.processes ?? []).map(writeStep) };
+}
+
 /**
  * 工序资源。单价属于这张计划上的这道工序，不在工序模板上。
  * - GET  /processes/plan/:planId
- * - POST /processes                         空计划首稿 { planId, processes }，或 { planId, styleId }。不能同时带 styleId 和 processes。已有工序时后端拒绝覆盖
+ * - POST /processes                         空计划首稿 { planId, processes }，或 { planId, styleId }。不能同时带 styleId 和 processes
+ * - POST /processes/replace                 替换整表。{ planId, styleId } 或 { planId, processes }，不能同时传
  * - POST /processes/plan/:planId/insert     { name, description?, position, unitPrice? }，position 从 0 起
  * - PUT  /processes/plan/:planId/order      { processIds }，只改顺序，不改单价
  * - PUT  /processes/:id                     没带的字段保持原值；只改单价时可以只带 unitPrice
@@ -103,6 +119,18 @@ export const processApi = {
       planId,
       processes: processes.map(writeStep),
     });
+    return {
+      message: result.message,
+      count: result.count,
+      processes: requireList<ProcessRecord>(result, 'processes').map(normalizeProcess),
+    };
+  },
+
+  replace: async (planId: string, input: ProcessReplaceInput) => {
+    const result = await apiPost<{ count: number; processes: ProcessRecord[] }>(
+      endpoints.replaceProcesses,
+      replaceRequestBody(planId, input),
+    );
     return {
       message: result.message,
       count: result.count,

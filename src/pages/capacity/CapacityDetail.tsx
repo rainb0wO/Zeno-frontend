@@ -14,6 +14,8 @@ import { useFactoryStore } from '../../stores/factoryStore';
 import { StylePicker } from '../style/StyleCards';
 import ProcessEditor, { type ProcessInsertRequest } from './ProcessEditor';
 
+const REPLACE_CONFIRM_TEXT = '将替换全部现有工序，并且这些工序下已有计件会一并删除。';
+
 const CapacityDetail = () => {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -29,6 +31,7 @@ const CapacityDetail = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [generateOpen, setGenerateOpen] = useState(false);
+  const [replaceConfirmOpen, setReplaceConfirmOpen] = useState(false);
   const [pieceOpen, setPieceOpen] = useState(false);
   const [styleOpen, setStyleOpen] = useState(false);
   const [styles, setStyles] = useState<StyleSummary[]>([]);
@@ -66,16 +69,13 @@ const CapacityDetail = () => {
   }, [load]);
 
   const openGenerate = () => {
-    if (orderedProcesses.length > 0) {
-      message.warning('计划里已有工序，不能整表覆盖');
-      return;
-    }
     generateForm.setFieldsValue({
       clothingType: plan?.clothingType || '',
       craftType: plan?.craftType || '',
       material: plan?.material || '',
     });
     setDrafts([]);
+    setReplaceConfirmOpen(false);
     setGenerateOpen(true);
   };
 
@@ -140,21 +140,43 @@ const CapacityDetail = () => {
     }
   };
 
-  const persistDrafts = async () => {
+  const closeGenerate = () => {
+    setReplaceConfirmOpen(false);
+    setGenerateOpen(false);
+  };
+
+  const persistDrafts = () => {
     if (!id || !drafts.length) return;
     if (orderedProcesses.length > 0) {
-      message.warning('计划里已有工序，不能整表覆盖');
-      setGenerateOpen(false);
+      setReplaceConfirmOpen(true);
       return;
     }
+    void saveFirstDraft();
+  };
+
+  const saveFirstDraft = async () => {
+    if (!id || !drafts.length) return;
     try {
       const saved = await processApi.save(id, drafts);
       message.success(saved.message);
       setDrafts([]);
-      setGenerateOpen(false);
+      closeGenerate();
       await load();
     } catch (err) {
       message.error(readErrorMessage(err, '保存工序失败'));
+    }
+  };
+
+  const confirmReplace = async () => {
+    if (!id || !drafts.length) return;
+    try {
+      await processApi.replace(id, { processes: drafts });
+      message.success('已重新生成工序');
+      setDrafts([]);
+      closeGenerate();
+      await load();
+    } catch (err) {
+      message.error(readErrorMessage(err, '重新生成工序失败'));
     }
   };
 
@@ -244,11 +266,15 @@ const CapacityDetail = () => {
       <Card
         title="工序"
         loading={loading}
-        extra={canWriteCore && orderedProcesses.length === 0 && (
-          <Space>
-            <Button onClick={() => { void openStylePick(); }}>从款式写入</Button>
-            <Button onClick={openGenerate}>生成工序</Button>
-          </Space>
+        extra={canWriteCore && !loading && (
+          orderedProcesses.length > 0 ? (
+            <Button onClick={openGenerate}>重新生成</Button>
+          ) : (
+            <Space>
+              <Button onClick={() => { void openStylePick(); }}>从款式写入</Button>
+              <Button onClick={openGenerate}>生成工序</Button>
+            </Space>
+          )
         )}
         style={{ marginBottom: 16 }}
       >
@@ -280,21 +306,38 @@ const CapacityDetail = () => {
         />
       </Card>
 
-      <Modal title="生成并保存工序" open={generateOpen} onCancel={() => setGenerateOpen(false)} footer={null} destroyOnHidden>
+      <Modal title="生成并保存工序" open={generateOpen} onCancel={closeGenerate} footer={null} destroyOnHidden>
         <Alert
           type="info"
           showIcon
           style={{ marginBottom: 16 }}
-          title="只用于第一稿。计划里一旦已有工序，就不能再用生成结果整表覆盖。工序模板不含单价，保存后每道工序单价为 0 元，请在这张计划的工序里填写。"
+          title={orderedProcesses.length > 0
+            ? '工序模板不含单价，保存后每道工序单价为 0 元，请在这张计划的工序里填写。'
+            : '只用于第一稿。工序模板不含单价，保存后每道工序单价为 0 元，请在这张计划的工序里填写。'}
         />
         <Form form={generateForm} layout="vertical">
           <Form.Item name="clothingType" label="服装类型" rules={[{ required: true, message: '请填写服装类型' }]}><Input /></Form.Item>
           <Form.Item name="craftType" label="工艺" rules={[{ required: true, message: '请填写工艺' }]}><Input /></Form.Item>
           <Form.Item name="material" label="面料" rules={[{ required: true, message: '请填写面料' }]}><Input /></Form.Item>
-          <Space wrap>
-            <Button onClick={generate}>生成预览</Button>
-            <Button type="primary" disabled={!drafts.length} onClick={persistDrafts}>保存到计划</Button>
-          </Space>
+          {replaceConfirmOpen ? (
+            <div
+              role="alertdialog"
+              aria-labelledby="replace-confirm-title"
+              style={{ padding: 12, background: '#fff7e6', border: '1px solid #ffd591', borderRadius: 8 }}
+            >
+              <p id="replace-confirm-title" style={{ fontWeight: 600, marginBottom: 8 }}>确认重新生成</p>
+              <p>{REPLACE_CONFIRM_TEXT}</p>
+              <Space wrap>
+                <Button onClick={() => setReplaceConfirmOpen(false)}>取消</Button>
+                <Button danger type="primary" onClick={() => void confirmReplace()}>确认替换</Button>
+              </Space>
+            </div>
+          ) : (
+            <Space wrap>
+              <Button onClick={generate}>生成预览</Button>
+              <Button type="primary" disabled={!drafts.length} onClick={persistDrafts}>保存到计划</Button>
+            </Space>
+          )}
         </Form>
         {drafts.length > 0 && (
           <AppTable

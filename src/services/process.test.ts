@@ -138,4 +138,36 @@ describe('processApi unitPrice', () => {
     expect(saved.count).toBe(1);
     expect(saved.processes[0].unitPrice).toBe(1.5);
   });
+
+  it('replaces with either styleId or processes, never both', async () => {
+    vi.mocked(apiPost).mockResolvedValue({
+      code: 0,
+      message: '已重新生成工序',
+      count: 1,
+      processes: [{ id: 'a', name: '裁剪', unitPrice: 0 }],
+    });
+
+    await processApi.replace('plan-1', {
+      processes: [{ name: '裁剪', description: '按纸样' }],
+    });
+    expect(apiPost).toHaveBeenCalledWith(endpoints.replaceProcesses, {
+      planId: 'plan-1',
+      processes: [{ name: '裁剪', description: '按纸样' }],
+    });
+    expect(vi.mocked(apiPost).mock.calls[0][1]).not.toHaveProperty('styleId');
+
+    await processApi.replace('plan-1', { styleId: 'style-1' });
+    expect(apiPost).toHaveBeenLastCalledWith(endpoints.replaceProcesses, {
+      planId: 'plan-1',
+      styleId: 'style-1',
+    });
+    expect(vi.mocked(apiPost).mock.calls[1][1]).not.toHaveProperty('processes');
+
+    vi.mocked(apiPost).mockClear();
+    await expect(processApi.replace('plan-1', {
+      styleId: 'style-1',
+      processes: [{ name: '裁剪' }],
+    } as never)).rejects.toThrow('请只传 styleId 或 processes');
+    expect(apiPost).not.toHaveBeenCalled();
+  });
 });
