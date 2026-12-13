@@ -38,6 +38,7 @@ export const endpoints = {
   salaryReport: '/salary/report',
   salaryAdjustments: '/salary/adjustments',
   dashboard: '/dashboard/overview',
+  changelog: '/changelog',
   groupInit: '/capacity/group-entry/init',
   groupSave: '/capacity/group-entry/save',
   assistantChat: '/assistant/chat',

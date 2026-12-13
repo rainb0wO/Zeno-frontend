@@ -10,6 +10,7 @@ import MainLayout from './MainLayout';
 import { appTheme, brand, navTone } from '../theme';
 import { useUserStore } from '../stores/userStore';
 import { authApi } from '../services/auth';
+import { changelogApi } from '../services/changelog';
 
 vi.mock('../services/factory', () => ({
   factoryApi: {
@@ -21,6 +22,15 @@ vi.mock('../services/auth', () => ({
   authApi: {
     logout: vi.fn(async () => undefined),
     switchFactory: vi.fn(),
+  },
+}));
+
+vi.mock('../services/changelog', () => ({
+  changelogApi: {
+    list: vi.fn(async () => ({
+      frontend: [{ version: 'a1b2c3d', updatedAt: '2026-12-13 22:00', changes: '前端提交内容' }],
+      backend: [{ version: 'e4f5a6b', updatedAt: '2026-12-13 21:00', changes: '后端提交内容' }],
+    })),
   },
 }));
 
@@ -123,14 +133,19 @@ describe('MainLayout 侧栏', () => {
     const user = userEvent.setup();
     renderAt('/dashboard');
 
-    const entry = await screen.findByRole('button', { name: '版本 1.0.0' });
+    const entry = await screen.findByRole('button', { name: '更新记录' });
     expect(document.querySelector('.main-sider')).toContainElement(entry);
     await user.click(entry);
 
-    const dialog = (await screen.findByText('更新记录')).closest('[role="dialog"]') as HTMLElement;
-    expect(within(dialog).getByText('版本 1.0.0')).toBeInTheDocument();
-    expect(within(dialog).getByText('更新时间：2026-12-13 21:50（上海时间）')).toBeInTheDocument();
-    expect(within(dialog).getByText('工资查询与计件明细')).toBeInTheDocument();
+    const dialog = (await screen.findByText('更新记录', { selector: '.ant-modal-title' })).closest('[role="dialog"]') as HTMLElement;
+    expect(within(dialog).getByRole('heading', { name: '前端' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('heading', { name: '后端' })).toBeInTheDocument();
+    expect(within(dialog).getByText('版本 a1b2c3d')).toBeInTheDocument();
+    expect(within(dialog).getByText('更新时间：2026-12-13 22:00（上海时间）')).toBeInTheDocument();
+    expect(within(dialog).getByText('前端提交内容')).toBeInTheDocument();
+    expect(within(dialog).getByText('版本 e4f5a6b')).toBeInTheDocument();
+    expect(within(dialog).getByText('更新时间：2026-12-13 21:00（上海时间）')).toBeInTheDocument();
+    expect(within(dialog).getByText('后端提交内容')).toBeInTheDocument();
 
     expect(within(dialog).getByRole('button', { name: '关闭更新记录' })).toBeInTheDocument();
   });
@@ -140,8 +155,8 @@ describe('MainLayout 侧栏', () => {
     renderAt('/dashboard');
 
     await user.click(screen.getByRole('button', { name: '收起侧栏' }));
-    await user.click(screen.getByRole('button', { name: '版本 1.0.0' }));
-    expect(await screen.findByText('更新记录')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '更新记录' }));
+    expect(await screen.findByText('更新记录', { selector: '.ant-modal-title' })).toBeInTheDocument();
   });
 
   it('侧栏是浅色底，文字用深色，选中是淡青绿而不是整块品牌色', () => {
@@ -307,14 +322,20 @@ describe('MainLayout 手机抽屉', () => {
     renderAt('/salary');
 
     await user.click(screen.getByRole('button', { name: '打开菜单' }));
-    const entry = await screen.findByRole('button', { name: '版本 1.0.0' });
+    const entry = await screen.findByRole('button', { name: '更新记录' });
     expect(document.querySelector('.nav-drawer')).toContainElement(entry);
     await user.click(entry);
 
-    const dialog = (await screen.findByText('更新记录')).closest('[role="dialog"]') as HTMLElement;
-    expect(within(dialog).getByText('版本 1.0.0')).toBeInTheDocument();
-    expect(within(dialog).getByText('更新时间：2026-12-13 21:50（上海时间）')).toBeInTheDocument();
-    expect(within(dialog).getByText('工资查询与计件明细')).toBeInTheDocument();
+    const dialog = (await screen.findByText('更新记录', { selector: '.ant-modal-title' })).closest('[role="dialog"]') as HTMLElement;
+    expect(within(dialog).getByRole('heading', { name: '前端' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('heading', { name: '后端' })).toBeInTheDocument();
+    expect(within(dialog).getByText('版本 a1b2c3d')).toBeInTheDocument();
+    expect(within(dialog).getByText('更新时间：2026-12-13 22:00（上海时间）')).toBeInTheDocument();
+    expect(within(dialog).getByText('前端提交内容')).toBeInTheDocument();
+    expect(within(dialog).getByText('版本 e4f5a6b')).toBeInTheDocument();
+    expect(within(dialog).getByText('更新时间：2026-12-13 21:00（上海时间）')).toBeInTheDocument();
+    expect(within(dialog).getByText('后端提交内容')).toBeInTheDocument();
     expect(dialog.closest('.ant-modal-wrap')).toHaveStyle({ zIndex: '1100' });
+    expect(changelogApi.list).toHaveBeenCalled();
   });
 });

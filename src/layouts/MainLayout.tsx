@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Button, ConfigProvider, Drawer, Dropdown, Grid, Layout, Menu, Modal, Select, Space, Typography, message } from 'antd';
+import { Alert, Button, ConfigProvider, Drawer, Dropdown, Empty, Grid, Layout, Menu, Modal, Select, Space, Spin, Typography, message } from 'antd';
 import {
   ApartmentOutlined,
   BuildOutlined,
@@ -20,7 +20,7 @@ import { useFactoryStore } from '../stores/factoryStore';
 import { useUserStore } from '../stores/userStore';
 import { BrandLockup, BrandMark } from '../components/BrandLockup';
 import { brand, navTone } from '../theme';
-import { changelog } from '../data/changelog';
+import { changelogApi, type ChangelogGroups } from '../services/changelog';
 import './MainLayout.css';
 
 const { Header, Sider, Content } = Layout;
@@ -56,6 +56,9 @@ const MainLayout = () => {
   const [collapsed, setCollapsed] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [changelogOpen, setChangelogOpen] = useState(false);
+  const [changelog, setChangelog] = useState<ChangelogGroups | null>(null);
+  const [changelogLoading, setChangelogLoading] = useState(false);
+  const [changelogError, setChangelogError] = useState(false);
   const { user, clearAuth } = useUserStore();
   const { factories, currentFactory, setFactories, setCurrentFactory } = useFactoryStore();
 
@@ -73,6 +76,22 @@ const MainLayout = () => {
       });
     return () => { alive = false; };
   }, [user?.factoryId, setFactories, setCurrentFactory]);
+
+  useEffect(() => {
+    if (!changelogOpen) return;
+    let alive = true;
+    changelogApi.list()
+      .then((result) => {
+        if (alive) setChangelog(result);
+      })
+      .catch(() => {
+        if (alive) setChangelogError(true);
+      })
+      .finally(() => {
+        if (alive) setChangelogLoading(false);
+      });
+    return () => { alive = false; };
+  }, [changelogOpen]);
 
   const switchFactory = useCallback(async (factoryId: string) => {
     const factory = factories.find((item) => item.id === factoryId);
@@ -99,6 +118,12 @@ const MainLayout = () => {
     setDrawerOpen(false);
   };
 
+  const openChangelog = () => {
+    setChangelogOpen(true);
+    setChangelogLoading(true);
+    setChangelogError(false);
+  };
+
   const selected = menuItems.find((item) => location.pathname === item.key || location.pathname.startsWith(`${item.key}/`))?.key;
 
   const menu = (
@@ -113,8 +138,8 @@ const MainLayout = () => {
   );
 
   const versionEntry = (
-    <button className="version-entry" type="button" onClick={() => setChangelogOpen(true)}>
-      版本 {changelog[0].version}
+    <button className="version-entry" type="button" onClick={openChangelog}>
+      更新记录
     </button>
   );
 
@@ -170,13 +195,24 @@ const MainLayout = () => {
         className="changelog-modal"
         closable={{ 'aria-label': '关闭更新记录' }}
       >
-        {changelog.map((entry) => (
-          <section className="changelog-entry" key={entry.version}>
-            <h3>版本 {entry.version}</h3>
-            <p className="changelog-time">更新时间：{entry.updatedAt}（上海时间）</p>
-            <ul>{entry.changes.map((change) => <li key={change}>{change}</li>)}</ul>
-          </section>
-        ))}
+        {changelogLoading ? <Spin className="changelog-loading" /> : null}
+        {changelogError ? <Alert type="error" showIcon message="更新记录加载失败，请稍后重试。" /> : null}
+        {!changelogLoading && !changelogError && changelog && (
+          <>
+            {(['frontend', 'backend'] as const).map((repository) => (
+              <section className="changelog-repository" key={repository}>
+                <h3>{repository === 'frontend' ? '前端' : '后端'}</h3>
+                {changelog[repository].length ? changelog[repository].map((entry) => (
+                  <article className="changelog-entry" key={`${entry.version}-${entry.updatedAt}`}>
+                    <h4>版本 {entry.version}</h4>
+                    <p className="changelog-time">更新时间：{entry.updatedAt}（上海时间）</p>
+                    <p>{entry.changes}</p>
+                  </article>
+                )) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无更新记录" />}
+              </section>
+            ))}
+          </>
+        )}
       </Modal>
       <Layout className="main-content-wrapper">
         <Header className="main-header">

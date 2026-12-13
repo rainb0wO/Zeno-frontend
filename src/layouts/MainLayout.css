@@ -50,9 +50,30 @@
   border-top: 1px solid rgba(17, 17, 17, 0.08);
 }
 
-.changelog-entry h3 {
+.changelog-repository + .changelog-repository {
+  margin-top: 20px;
+  border-top: 1px solid rgba(17, 17, 17, 0.08);
+}
+
+.changelog-repository > h3 {
+  margin: 0 0 12px;
+  font-size: 17px;
+}
+
+.changelog-entry h4 {
   margin: 16px 0 4px;
   font-size: 15px;
+}
+
+.changelog-entry > p:last-child {
+  margin-bottom: 12px;
+  overflow-wrap: anywhere;
+}
+
+.changelog-loading {
+  display: block;
+  padding: 28px 0;
+  text-align: center;
 }
 
 .changelog-time {
