@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Button, Card, Descriptions, Form, Input, InputNumber, Modal, Select, Space, message } from 'antd';
 import AppTable from '../../components/AppTable';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { readErrorMessage } from '../../domain/apiEnvelope';
 import { sortProcesses } from '../../domain/processOrder';
 import { useAccess } from '../../hooks/useAccess';
@@ -22,7 +22,7 @@ const CapacityDetail = () => {
   const factory = useFactoryStore((state) => state.currentFactory);
   const { canWriteCore } = useAccess();
   const [generateForm] = Form.useForm<{ clothingType: string; craftType: string; material: string }>();
-  const [pieceForm] = Form.useForm<{ processId: string; employeeId: string; quantity: number }>();
+  const [pieceForm] = Form.useForm<{ processId: string; employeeId: string; quantity: number; remark?: string }>();
   const [plan, setPlan] = useState<ProductionPlan | null>(null);
   const [processes, setProcesses] = useState<ProcessRecord[]>([]);
   const [drafts, setDrafts] = useState<ProcessStep[]>([]);
@@ -33,12 +33,14 @@ const CapacityDetail = () => {
   const [generateOpen, setGenerateOpen] = useState(false);
   const [replaceConfirmOpen, setReplaceConfirmOpen] = useState(false);
   const [pieceOpen, setPieceOpen] = useState(false);
+  const [editingPiece, setEditingPiece] = useState<PieceWork | null>(null);
   const [styleOpen, setStyleOpen] = useState(false);
   const [styles, setStyles] = useState<StyleSummary[]>([]);
   const [stylesLoading, setStylesLoading] = useState(false);
   const [selectedStyleId, setSelectedStyleId] = useState<string | null>(null);
   const [styleError, setStyleError] = useState('');
   const [styleSaving, setStyleSaving] = useState(false);
+  const location = useLocation();
 
   const factoryId = factory?.id;
   const orderedProcesses = sortProcesses(processes);
@@ -67,6 +69,46 @@ const CapacityDetail = () => {
   useEffect(() => {
     void load();
   }, [load]);
+
+  const openPieceEditor = useCallback((piece?: PieceWork) => {
+    setEditingPiece(piece ?? null);
+    if (piece) {
+      pieceForm.setFieldsValue({
+        processId: piece.processId || '',
+        employeeId: piece.employeeId,
+        quantity: piece.quantity,
+        remark: piece.remark,
+      });
+    } else {
+      pieceForm.resetFields();
+    }
+    setPieceOpen(true);
+  }, [pieceForm]);
+
+  useEffect(() => {
+    if (loading || !location.search) return;
+    const params = new URLSearchParams(location.search);
+    const pieceWorkId = params.get('editPieceWorkId');
+    const newPieceWork = params.get('newPieceWork');
+    if (!pieceWorkId && newPieceWork !== '1') return;
+
+    if (pieceWorkId) {
+      const piece = pieceWorks.find((item) => item.id === pieceWorkId);
+      if (piece) openPieceEditor(piece);
+      else message.error('计件记录不存在，无法修改');
+    } else {
+      const quantity = Number(params.get('quantity'));
+      setEditingPiece(null);
+      pieceForm.resetFields();
+      pieceForm.setFieldsValue({
+        employeeId: params.get('employeeId') || undefined,
+        processId: params.get('processId') || undefined,
+        quantity: Number.isFinite(quantity) && quantity > 0 ? quantity : undefined,
+      });
+      setPieceOpen(true);
+    }
+    navigate(location.pathname, { replace: true });
+  }, [loading, location.pathname, location.search, navigate, openPieceEditor, pieceForm, pieceWorks]);
 
   const openGenerate = () => {
     generateForm.setFieldsValue({
@@ -227,9 +269,15 @@ const CapacityDetail = () => {
     if (!id) return;
     const values = await pieceForm.validateFields();
     try {
-      const created = await pieceWorkApi.create({ planId: id, ...values });
-      message.success(created.message);
+      const input = { planId: id, ...values };
+      if (editingPiece) {
+        message.success(await pieceWorkApi.update(editingPiece.id, input));
+      } else {
+        const created = await pieceWorkApi.create(input);
+        message.success(created.message);
+      }
       setPieceOpen(false);
+      setEditingPiece(null);
       await load();
     } catch (err) {
       message.error(readErrorMessage(err));
@@ -302,6 +350,12 @@ const CapacityDetail = () => {
             { title: '工序', dataIndex: 'processId', render: (value) => processName(value) },
             { title: '数量', dataIndex: 'quantity' },
             { title: '备注', dataIndex: 'remark', render: (value) => value || '-' },
+            {
+              title: '操作',
+              render: (_value, row) => canWriteCore
+                ? <Button size="small" onClick={() => openPieceEditor(row)}>编辑计件</Button>
+                : '—',
+            },
           ]}
         />
       </Card>
@@ -384,7 +438,14 @@ const CapacityDetail = () => {
         />
       </Modal>
 
-      <Modal title="登记计件" open={pieceOpen} onCancel={() => setPieceOpen(false)} onOk={savePiece} okText="保存" cancelText="取消">
+      <Modal
+        title={editingPiece ? '修改计件' : '登记计件'}
+        open={pieceOpen}
+        onCancel={() => { setPieceOpen(false); setEditingPiece(null); }}
+        onOk={savePiece}
+        okText="保存"
+        cancelText="取消"
+      >
         <Form form={pieceForm} layout="vertical">
           <Form.Item name="employeeId" label="员工" rules={[{ required: true, message: '请选择员工' }]}>
             <Select options={employees.map((item) => ({ value: item.id, label: item.name }))} />
@@ -395,6 +456,7 @@ const CapacityDetail = () => {
           <Form.Item name="quantity" label="数量" rules={[{ required: true, message: '请输入数量' }]}>
             <InputNumber min={1} style={{ width: '100%' }} />
           </Form.Item>
+          <Form.Item name="remark" label="备注"><Input /></Form.Item>
         </Form>
       </Modal>
     </div>

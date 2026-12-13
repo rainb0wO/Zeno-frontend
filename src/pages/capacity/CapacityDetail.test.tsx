@@ -18,6 +18,7 @@ const updateProcess = vi.hoisted(() => vi.fn());
 const listPieces = vi.hoisted(() => vi.fn());
 const listEmployees = vi.hoisted(() => vi.fn());
 const applyStyle = vi.hoisted(() => vi.fn());
+const updatePieceWork = vi.hoisted(() => vi.fn());
 
 vi.mock('../../services/capacity', async () => {
   const actual = await vi.importActual<typeof import('../../services/capacity')>('../../services/capacity');
@@ -53,6 +54,7 @@ vi.mock('../../services/pieceWork', () => ({
   pieceWorkApi: {
     list: (...args: unknown[]) => listPieces(...args),
     create: vi.fn(),
+    update: (...args: unknown[]) => updatePieceWork(...args),
   },
 }));
 
@@ -62,11 +64,11 @@ vi.mock('../../services/personnel', () => ({
   },
 }));
 
-function renderDetail() {
+function renderDetail(initialEntry = '/capacity/plan-1') {
   return render(
     <ConfigProvider theme={{ token: { motion: false } }}>
       <AntdApp>
-        <MemoryRouter initialEntries={['/capacity/plan-1']}>
+        <MemoryRouter initialEntries={[initialEntry]}>
           <Routes>
             <Route path="/capacity/:id" element={<CapacityDetail />} />
           </Routes>
@@ -83,6 +85,8 @@ describe('CapacityDetail processes', () => {
     updateProcess.mockReset();
     updateProcess.mockResolvedValue('工序更新成功');
     listPieces.mockReset();
+    updatePieceWork.mockReset();
+    updatePieceWork.mockResolvedValue('计件已修改');
     listEmployees.mockReset();
     applyStyle.mockReset();
     vi.mocked(processApi.generate).mockReset();
@@ -199,6 +203,56 @@ describe('CapacityDetail processes', () => {
     expect(updateProcess).toHaveBeenCalledWith('a', { unitPrice: 2.5 });
     expect(screen.queryByRole('dialog', { name: '编辑工序' })).not.toBeInTheDocument();
     errorToast.mockRestore();
+  });
+
+  it('opens the piecework edit flow for a correction link and saves the update', async () => {
+    const user = userEvent.setup();
+    listProcesses.mockResolvedValue([
+      { id: 'process-1', name: '缝制', sortOrder: 0, unitPrice: 1.5 },
+    ]);
+    listPieces.mockResolvedValue([
+      { id: 'piece-1', processId: 'process-1', employeeId: 'employee-1', quantity: 42, remark: '原备注' },
+    ]);
+    listEmployees.mockResolvedValue({
+      employees: [{ id: 'employee-1', name: '张三' }],
+      total: 1,
+      page: 1,
+      pageSize: 20,
+    });
+
+    renderDetail('/capacity/plan-1?editPieceWorkId=piece-1');
+    const dialog = await screen.findByRole('dialog', { name: '修改计件' });
+    expect(dialog).toBeInTheDocument();
+    expect(screen.getByLabelText('数量')).toHaveValue('42');
+
+    await user.clear(screen.getByLabelText('数量'));
+    await user.type(screen.getByLabelText('数量'), '50');
+    await user.click(screen.getByRole('button', { name: /保\s*存/ }));
+
+    expect(updatePieceWork).toHaveBeenCalledWith('piece-1', {
+      planId: 'plan-1',
+      processId: 'process-1',
+      employeeId: 'employee-1',
+      quantity: 50,
+      remark: '原备注',
+    });
+  });
+
+  it('prefills a new piecework report for an unreported anomaly', async () => {
+    listProcesses.mockResolvedValue([
+      { id: 'process-1', name: '缝制', sortOrder: 0, unitPrice: 1.5 },
+    ]);
+    listEmployees.mockResolvedValue({
+      employees: [{ id: 'employee-1', name: '张三' }],
+      total: 1,
+      page: 1,
+      pageSize: 20,
+    });
+
+    renderDetail('/capacity/plan-1?newPieceWork=1&employeeId=employee-1&processId=process-1&quantity=12');
+    const dialog = await screen.findByRole('dialog', { name: '登记计件' });
+    expect(dialog).toBeInTheDocument();
+    expect(screen.getByLabelText('数量')).toHaveValue('12');
   });
 
   it('keeps generate and style write for the first draft when the plan has no processes', async () => {

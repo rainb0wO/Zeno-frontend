@@ -34,7 +34,7 @@ vi.mock('../services/changelog', () => ({
   },
 }));
 
-const menuLabels = ['生产看板', '厂区', '部门', '员工', '款式工艺档案', '生产计划', '工资'];
+const menuLabels = ['生产看板', '厂区', '部门', '员工', '款式工艺档案', '生产计划', '计件异常核对', '工资'];
 
 function matchMediaFor(desktop: boolean) {
   return (query: string) => ({

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Alert, Button, ConfigProvider, Drawer, Dropdown, Empty, Grid, Layout, Menu, Modal, Select, Space, Spin, Typography, message } from 'antd';
 import {
   ApartmentOutlined,
+  AuditOutlined,
   BuildOutlined,
   DollarOutlined,
   LogoutOutlined,
@@ -46,6 +47,7 @@ const menuItems = [
   { key: '/personnel', label: '员工', icon: <TeamOutlined aria-hidden /> },
   { key: '/styles', label: '款式工艺档案', icon: <SkinOutlined aria-hidden /> },
   { key: '/capacity', label: '生产计划', icon: <BarChartOutlined aria-hidden /> },
+  { key: '/piece-work-review', label: '计件异常核对', icon: <AuditOutlined aria-hidden /> },
   { key: '/salary', label: '工资', icon: <DollarOutlined aria-hidden /> },
 ];
 
