@@ -109,6 +109,19 @@ describe('CapacityDetail processes', () => {
     });
   });
 
+  it('shows the returned status and flags', async () => {
+    getPlan.mockResolvedValue({
+      id: 'plan-1', productName: '圆领T恤', targetQty: 100, actualQty: 120,
+      startDate: '2026-12-01', endDate: '2026-12-20', status: 'DELAYED',
+      dueSoon: true, overTarget: false,
+    });
+    listProcesses.mockResolvedValue([]);
+    renderDetail();
+    expect(await screen.findByText('延期')).toBeInTheDocument();
+    expect(screen.getByText('即将到期')).toBeInTheDocument();
+    expect(screen.queryByText('超产')).not.toBeInTheDocument();
+  });
+
   it('offers regenerate once processes exist and does not offer style overwrite', async () => {
     const user = userEvent.setup();
     const successToast = vi.spyOn(message, 'success').mockImplementation(() => ({}) as never);

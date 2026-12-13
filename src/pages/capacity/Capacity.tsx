@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Button, DatePicker, Empty, Form, Input, InputNumber, Modal, Select, Space, message } from 'antd';
+import { Alert, Button, DatePicker, Empty, Form, Input, InputNumber, Modal, Space, message } from 'antd';
 import AppTable from '../../components/AppTable';
+import PlanFlags from '../../components/PlanFlags';
 import { useNavigate } from 'react-router-dom';
 import dayjs from 'dayjs';
 import { readErrorMessage } from '../../domain/apiEnvelope';
@@ -15,7 +16,6 @@ interface PlanForm {
   productName: string;
   targetQty: number;
   range: [dayjs.Dayjs, dayjs.Dayjs];
-  status: 'PENDING' | 'IN_PROGRESS' | 'COMPLETED' | 'DELAYED';
   clothingType?: string;
   craftType?: string;
   material?: string;
@@ -87,7 +87,6 @@ const CapacityPage = () => {
       targetQty: values.targetQty,
       startDate: values.range[0].format('YYYY-MM-DD'),
       endDate: values.range[1].format('YYYY-MM-DD'),
-      status: values.status,
       clothingType: values.clothingType?.trim(),
       craftType: values.craftType?.trim(),
       material: values.material?.trim(),
@@ -130,6 +129,7 @@ const CapacityPage = () => {
           { title: '开始', dataIndex: 'startDate', render: (value: string) => value?.slice(0, 10) },
           { title: '结束', dataIndex: 'endDate', render: (value: string) => value?.slice(0, 10) },
           { title: '状态', dataIndex: 'status', render: (value) => planStatusLabel(value) },
+          { title: '标记', render: (_, row) => <PlanFlags dueSoon={row.dueSoon} overTarget={row.overTarget} /> },
           {
             title: '操作',
             render: (_, row) => (
@@ -175,14 +175,6 @@ const CapacityPage = () => {
           <Form.Item name="productName" label="产品名称" rules={[{ required: true, message: '请输入产品名称' }]}><Input /></Form.Item>
           <Form.Item name="targetQty" label="目标产量" rules={[{ required: true, message: '请输入目标产量' }]}><InputNumber min={1} style={{ width: '100%' }} /></Form.Item>
           <Form.Item name="range" label="起止日期" rules={[{ required: true, message: '请选择日期' }]}><DatePicker.RangePicker inputReadOnly style={{ width: '100%' }} /></Form.Item>
-          <Form.Item name="status" label="状态" initialValue="IN_PROGRESS" rules={[{ required: true, message: '请选择状态' }]}>
-            <Select options={[
-              { value: 'PENDING', label: '待开始' },
-              { value: 'IN_PROGRESS', label: '进行中' },
-              { value: 'COMPLETED', label: '已完成' },
-              { value: 'DELAYED', label: '延期' },
-            ]} />
-          </Form.Item>
           <Form.Item name="clothingType" label="服装类型"><Input placeholder="用于生成工序，例如衬衫" /></Form.Item>
           <Form.Item name="craftType" label="工艺"><Input placeholder="例如平车" /></Form.Item>
           <Form.Item name="material" label="面料"><Input placeholder="例如纯棉" /></Form.Item>

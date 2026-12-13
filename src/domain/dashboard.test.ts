@@ -29,7 +29,7 @@ describe('dashboard', () => {
         inProgressCount: 4,
         todayOutput: 30,
         completedQty: 180,
-        targetQty: 200,
+        inProgressTargetQty: 200,
         delayedCount: 1,
         dueSoonCount: 2,
       },
@@ -55,7 +55,7 @@ describe('dashboard', () => {
       inProgressCount: 4,
       todayOutput: 30,
       completedQty: 180,
-      targetQty: 200,
+      inProgressTargetQty: 200,
       delayedCount: 1,
       dueSoonCount: 2,
     });
@@ -71,7 +71,7 @@ describe('dashboard', () => {
     const view = boardView(overview);
     expect(view.todayOutput).toBe(30);
     expect(view.completedQty).toBe(180);
-    expect(view.targetQty).toBe(200);
+    expect(view.inProgressTargetQty).toBe(200);
     expect(view.inProgressPartial).toBe(false);
     expect(completionPercent(120, 100)).toBe(120);
     expect(isOverTarget(120, 100)).toBe(true);
@@ -91,8 +91,8 @@ describe('dashboard', () => {
     const view = boardView(overview);
     expect(view.todayOutput).toBe(8);
     expect(view.completedQty).toBeNull();
-    expect(view.targetQty).toBeNull();
-    expect(view.inProgressCount).toBe(4);
+    expect(view.inProgressTargetQty).toBeNull();
+    expect(view.inProgressCount).toBeNull();
     expect(view.inProgressPartial).toBe(true);
     expect(view.delayedCount).toBeNull();
     expect(overview.capacityPlans.every((plan) => plan.completedQty == null)).toBe(true);
@@ -102,15 +102,15 @@ describe('dashboard', () => {
     const overview = readDashboard({
       capacity: { todayActual: 2, todayPlan: 10, todayRate: 0.2 },
       capacityPlans: [
-        { id: 'a', name: '甲', completedQty: 3, targetQty: 5, actual: 1 },
-        { id: 'b', name: '乙', completedQty: 4, targetQty: 5, actual: 1 },
+        { id: 'a', name: '甲', status: 'IN_PROGRESS', completedQty: 3, targetQty: 5, actual: 1 },
+        { id: 'b', name: '乙', status: 'DELAYED', completedQty: 4, targetQty: 5, actual: 1 },
       ],
     });
     expect(boardView(overview)).toMatchObject({
       todayOutput: 2,
       completedQty: 7,
-      targetQty: 10,
-      completionPartial: false,
+      inProgressTargetQty: 3,
+      completionPartial: true,
     });
     expect(overview.capacityPlans[0].todayOutput).toBeNull();
   });
@@ -146,7 +146,7 @@ describe('dashboard', () => {
       inProgressCount: 4,
       todayOutput: 10,
       completedQty: 120,
-      targetQty: 100,
+      inProgressTargetQty: 100,
       delayedCount: 1,
       dueSoonCount: 2,
     });
@@ -160,7 +160,7 @@ describe('dashboard', () => {
       inProgressPartial: false,
       todayOutput: 10,
       completedQty: 120,
-      targetQty: 100,
+      inProgressTargetQty: 100,
       delayedCount: 1,
       dueSoonCount: 2,
     });
@@ -201,9 +201,38 @@ describe('dashboard', () => {
       inProgressPartial: false,
       todayOutput: 4,
       completedQty: 50,
-      targetQty: 80,
+      inProgressTargetQty: null,
       delayedCount: 2,
       dueSoonCount: 1,
     });
+  });
+
+  it('counts statuses separately and sums only unfinished active quantities', () => {
+    const overview = readDashboard({
+      capacityPlans: [
+        { id: 'a', status: 'IN_PROGRESS', targetQty: 100, completedQty: 30, dueSoon: true, overTarget: false, delayed: true },
+        { id: 'b', status: 'DELAYED', targetQty: 50, completedQty: 20, dueSoon: false },
+        { id: 'c', status: 'IN_PROGRESS', targetQty: 10, completedQty: 15, overTarget: true },
+        { id: 'd', status: 'COMPLETED', targetQty: 10, completedQty: 10 },
+        { id: 'e', status: 'PENDING', targetQty: 100, completedQty: 0 },
+      ],
+    });
+    expect(boardView(overview)).toMatchObject({
+      inProgressCount: 2, delayedCount: 1, dueSoonCount: 1,
+      completedQty: 65, inProgressTargetQty: 100, completionPartial: true,
+    });
+    expect(overview.capacityPlans[0]).toMatchObject({ dueSoon: true, overTarget: false });
+    expect(overview.capacityPlans[2].overTarget).toBe(true);
+  });
+
+  it('does not invent a remaining target when required fields are missing', () => {
+    for (const plan of [
+      { status: 'IN_PROGRESS', completedQty: 5 },
+      { status: 'IN_PROGRESS', targetQty: 10 },
+      { targetQty: 10, completedQty: 5 },
+      { status: 'UNKNOWN', targetQty: 10, completedQty: 5 },
+    ]) {
+      expect(boardView(readDashboard({ capacityPlans: [plan] })).inProgressTargetQty).toBeNull();
+    }
   });
 });
