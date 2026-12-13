@@ -17,7 +17,7 @@ export interface DashboardPlan {
   status?: string;
   endDate?: string;
   dueSoon?: boolean;
-  overTarget?: boolean;
+  overproduced?: boolean;
   processes: DashboardProcessProgress[];
 }
 
@@ -136,7 +136,7 @@ function readPlan(item: unknown): DashboardPlan {
     status: readText(row, 'status'),
     endDate: readText(row, 'endDate'),
     dueSoon: readFlag(row, 'dueSoon'),
-    overTarget: readFlag(row, 'overTarget'),
+    overproduced: readFlag(row, 'overproduced'),
     processes,
   };
 }

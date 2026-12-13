@@ -113,7 +113,7 @@ describe('CapacityDetail processes', () => {
     getPlan.mockResolvedValue({
       id: 'plan-1', productName: '圆领T恤', targetQty: 100, actualQty: 120,
       startDate: '2026-12-01', endDate: '2026-12-20', status: 'DELAYED',
-      dueSoon: true, overTarget: false,
+      dueSoon: true,
     });
     listProcesses.mockResolvedValue([]);
     renderDetail();

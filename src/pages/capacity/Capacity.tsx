@@ -129,7 +129,7 @@ const CapacityPage = () => {
           { title: '开始', dataIndex: 'startDate', render: (value: string) => value?.slice(0, 10) },
           { title: '结束', dataIndex: 'endDate', render: (value: string) => value?.slice(0, 10) },
           { title: '状态', dataIndex: 'status', render: (value) => planStatusLabel(value) },
-          { title: '标记', render: (_, row) => <PlanFlags dueSoon={row.dueSoon} overTarget={row.overTarget} /> },
+          { title: '标记', render: (_, row) => <PlanFlags dueSoon={row.dueSoon} overproduced={row.overproduced} /> },
           {
             title: '操作',
             render: (_, row) => (

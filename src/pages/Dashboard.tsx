@@ -56,7 +56,7 @@ function PlanProgress({ plan }: { plan: DashboardPlan }) {
         )}
         <Space size={4} wrap>
           {plan.status && <Tag color={plan.status === 'DELAYED' ? 'red' : undefined}>{planStatusLabel(plan.status)}</Tag>}
-          <PlanFlags dueSoon={plan.dueSoon} overTarget={plan.overTarget} />
+          <PlanFlags dueSoon={plan.dueSoon} overproduced={plan.overproduced} />
         </Space>
       </div>
       <div className="plan-meta">

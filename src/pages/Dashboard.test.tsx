@@ -60,12 +60,12 @@ describe('生产看板', () => {
           completedQty: 120,
           todayOutput: 8,
           status: 'IN_PROGRESS',
-          overTarget: true,
+          overproduced: true,
           processes: [{ id: 's1', name: '裁剪', completedQty: 120, targetQty: 100 }],
         },
         { id: 'p2', name: '衬衫', targetQty: 80, completedQty: 20, todayOutput: 10, dueSoon: true },
         { id: 'p3', name: '外套', targetQty: 40, completedQty: 10, todayOutput: 6 },
-        { id: 'p4', name: '裤子', targetQty: 40, completedQty: 30, todayOutput: 6, status: 'DELAYED', overTarget: false },
+        { id: 'p4', name: '裤子', targetQty: 40, completedQty: 30, todayOutput: 6, status: 'DELAYED', overproduced: false },
       ],
     });
     renderBoard();

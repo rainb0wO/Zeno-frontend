@@ -124,8 +124,9 @@ describe('新建生产计划时选择款式', () => {
 
   it('displays the returned status and flags without deriving them', async () => {
     listPlans.mockResolvedValue([
-      { id: 'p1', productName: '甲', targetQty: 10, actualQty: 20, startDate: '2026-01-01', endDate: '2026-01-02', status: 'IN_PROGRESS', dueSoon: true, overTarget: false },
-      { id: 'p2', productName: '乙', targetQty: 10, actualQty: 0, startDate: '2026-01-01', endDate: '2026-01-02', status: 'DELAYED', overTarget: true },
+      { id: 'p1', productName: '甲', targetQty: 10, actualQty: 20, startDate: '2026-01-01', endDate: '2026-01-02', status: 'IN_PROGRESS', dueSoon: true, overproduced: false },
+      { id: 'p2', productName: '乙', targetQty: 10, actualQty: 0, startDate: '2026-01-01', endDate: '2026-01-02', status: 'DELAYED', overproduced: true },
+      { id: 'p3', productName: '丙', targetQty: 10, actualQty: 20, startDate: '2026-01-01', endDate: '2026-01-02', status: 'COMPLETED' },
     ]);
     renderPage();
     expect(await screen.findByText('进行中')).toBeInTheDocument();

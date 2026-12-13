@@ -210,7 +210,7 @@ describe('dashboard', () => {
   it('counts statuses separately and sums only unfinished active quantities', () => {
     const overview = readDashboard({
       capacityPlans: [
-        { id: 'a', status: 'IN_PROGRESS', targetQty: 100, completedQty: 30, dueSoon: true, overTarget: false, delayed: true },
+        { id: 'a', status: 'IN_PROGRESS', targetQty: 100, completedQty: 30, dueSoon: true, overproduced: false, delayed: true },
         { id: 'b', status: 'DELAYED', targetQty: 50, completedQty: 20, dueSoon: false },
         { id: 'c', status: 'IN_PROGRESS', targetQty: 10, completedQty: 15, overTarget: true },
         { id: 'd', status: 'COMPLETED', targetQty: 10, completedQty: 10 },
@@ -221,8 +221,18 @@ describe('dashboard', () => {
       inProgressCount: 2, delayedCount: 1, dueSoonCount: 1,
       completedQty: 65, inProgressTargetQty: 100, completionPartial: true,
     });
-    expect(overview.capacityPlans[0]).toMatchObject({ dueSoon: true, overTarget: false });
-    expect(overview.capacityPlans[2].overTarget).toBe(true);
+    expect(overview.capacityPlans[0]).toMatchObject({ dueSoon: true, overproduced: false });
+    expect(overview.capacityPlans[2].overproduced).toBeUndefined();
+  });
+
+  it('reads the backend overproduced flag and ignores the obsolete overTarget field', () => {
+    const overview = readDashboard({
+      capacityPlans: [
+        { id: 'backend-flag', targetQty: 10, completedQty: 1, overproduced: true },
+        { id: 'obsolete-flag', targetQty: 10, completedQty: 20, overTarget: true },
+      ],
+    });
+    expect(overview.capacityPlans.map((plan) => plan.overproduced)).toEqual([true, undefined]);
   });
 
   it('does not invent a remaining target when required fields are missing', () => {

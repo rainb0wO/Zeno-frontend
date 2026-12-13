@@ -14,7 +14,7 @@ export interface ProductionPlan {
   endDate: string;
   status?: PlanStatus;
   dueSoon?: boolean;
-  overTarget?: boolean;
+  overproduced?: boolean;
   clothingType?: string | null;
   craftType?: string | null;
   material?: string | null;
