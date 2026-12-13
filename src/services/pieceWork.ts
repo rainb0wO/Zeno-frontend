@@ -61,7 +61,8 @@ export interface PieceWorkVerificationDetails {
   process?: VerificationEntity;
   processId?: string;
   processName?: string;
-  pieceWorkId?: string | null;
+  date?: string;
+  current?: number | { quantity?: number; date?: string };
   quantity?: number;
   reason?: string;
 }

@@ -55,6 +55,7 @@ const anomaly = {
     plan: '圆领T恤',
     processId: 's1',
     process: '缝制',
+    date: '2026-12-01',
     quantity: 120,
     reason: '单日数量高于参考范围',
   },
@@ -68,7 +69,7 @@ describe('PieceWorkReview', () => {
     listAnomalies.mockResolvedValue({ items: [anomaly], note: '按部门负责人及管理员权限展示' });
     reviewAnomaly.mockResolvedValue('核对结果已保存');
     listPieceWorks.mockResolvedValue([
-      { id: 'w1', employeeId: 'e1', processId: 's1', quantity: 120 },
+      { id: 'w1', employeeId: 'e1', processId: 's1', quantity: 60, completedAt: '2026-11-30T16:30:00Z' },
     ]);
     useFactoryStore.setState({ currentFactory: { id: 'f1', name: '一厂' }, factories: [] });
     useUserStore.setState({
@@ -168,13 +169,69 @@ describe('PieceWorkReview', () => {
   it('does not guess when more than one existing piecework matches', async () => {
     const user = userEvent.setup();
     listPieceWorks.mockResolvedValue([
-      { id: 'w1', employeeId: 'e1', processId: 's1', quantity: 120 },
-      { id: 'w2', employeeId: 'e1', processId: 's1', quantity: 120 },
+      { id: 'w1', employeeId: 'e1', processId: 's1', quantity: 50, completedAt: '2026-12-01T01:00:00Z' },
+      { id: 'w2', employeeId: 'e1', processId: 's1', quantity: 70, completedAt: '2026-12-01T02:00:00Z' },
+      { id: 'w3', employeeId: 'e1', processId: 's1', quantity: 120, completedAt: '2026-12-02T01:00:00Z' },
     ]);
     renderReview();
     await user.click(await screen.findByRole('button', { name: '需更正' }));
 
-    expect(await screen.findByText(/未能唯一定位对应计件/)).toBeInTheDocument();
+    expect((await screen.findAllByText(/未能唯一定位对应计件/)).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/请到计划详情里人工选择/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/\/capacity\/p1/)).not.toBeInTheDocument();
+  });
+
+  it('does not open a record from another Shanghai date when there is no match on the anomaly date', async () => {
+    const user = userEvent.setup();
+    listPieceWorks.mockResolvedValue([
+      { id: 'w1', employeeId: 'e1', processId: 's1', quantity: 120, completedAt: '2026-12-01T16:00:00Z' },
+    ]);
+    renderReview();
+    await user.click(await screen.findByRole('button', { name: '需更正' }));
+
+    expect((await screen.findAllByText(/请到计划详情里人工选择/)).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/\/capacity\/p1/)).not.toBeInTheDocument();
+  });
+
+  it.each([undefined, 'not-a-date'])('does not guess when a matching record has an unusable completion date: %s', async (completedAt) => {
+    const user = userEvent.setup();
+    listPieceWorks.mockResolvedValue([
+      { id: 'w1', employeeId: 'e1', processId: 's1', quantity: 60, completedAt: '2026-12-01T01:00:00Z' },
+      { id: 'w2', employeeId: 'e1', processId: 's1', quantity: 60, completedAt },
+    ]);
+    renderReview();
+    await user.click(await screen.findByRole('button', { name: '需更正' }));
+
+    expect((await screen.findAllByText(/请到计划详情里人工选择/)).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/\/capacity\/p1/)).not.toBeInTheDocument();
+  });
+
+  it('does not guess when the anomaly has no date', async () => {
+    const user = userEvent.setup();
+    listAnomalies.mockResolvedValue({ items: [{ ...anomaly, details: { ...anomaly.details, date: undefined } }] });
+    renderReview();
+    await user.click(await screen.findByRole('button', { name: '需更正' }));
+
+    expect((await screen.findAllByText(/请到计划详情里人工选择/)).length).toBeGreaterThan(0);
+    expect(listPieceWorks).not.toHaveBeenCalled();
+  });
+
+  it('shows the current historical quantity and does not guess which record was changed', async () => {
+    const user = userEvent.setup();
+    listAnomalies.mockResolvedValue({
+      items: [{
+        ...anomaly,
+        type: 'HISTORICAL_CHANGE',
+        details: { ...anomaly.details, quantity: undefined, current: { quantity: 0, date: '2026-12-01' } },
+      }],
+    });
+    renderReview();
+    expect(await screen.findByText('改历史')).toBeInTheDocument();
+    expect(screen.getByText('0')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '需更正' }));
+
+    expect((await screen.findAllByText(/未能唯一定位对应计件/)).length).toBeGreaterThan(0);
+    expect(listPieceWorks).not.toHaveBeenCalled();
     expect(screen.queryByText(/\/capacity\/p1/)).not.toBeInTheDocument();
   });
 });
