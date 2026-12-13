@@ -17,9 +17,11 @@ import {
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { authApi } from '../services/auth';
 import { factoryApi } from '../services/factory';
+import { pieceWorkApi } from '../services/pieceWork';
 import { useFactoryStore } from '../stores/factoryStore';
 import { useUserStore } from '../stores/userStore';
 import { BrandLockup, BrandMark } from '../components/BrandLockup';
+import { isFactoryAdmin } from '../domain/roles';
 import { brand, navTone } from '../theme';
 import { changelogApi, type ChangelogGroups } from '../services/changelog';
 import './MainLayout.css';
@@ -62,7 +64,21 @@ const MainLayout = () => {
   const [changelogLoading, setChangelogLoading] = useState(false);
   const [changelogError, setChangelogError] = useState(false);
   const { user, clearAuth } = useUserStore();
+  const role = useUserStore((state) => state.role);
   const { factories, currentFactory, setFactories, setCurrentFactory } = useFactoryStore();
+  const [verifiedReviewAccess, setVerifiedReviewAccess] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    if (isFactoryAdmin(role) || !currentFactory?.id) return () => { active = false; };
+    const accessKey = `${user?.id ?? ''}:${currentFactory.id}:${role ?? ''}`;
+    pieceWorkApi.listVerification(true)
+      .then(() => {
+        if (active) setVerifiedReviewAccess(accessKey);
+      })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, [currentFactory?.id, role, user?.id]);
 
   useEffect(() => {
     let alive = true;
@@ -127,6 +143,10 @@ const MainLayout = () => {
   };
 
   const selected = menuItems.find((item) => location.pathname === item.key || location.pathname.startsWith(`${item.key}/`))?.key;
+  const reviewAccessKey = `${user?.id ?? ''}:${currentFactory?.id ?? ''}:${role ?? ''}`;
+  const visibleMenuItems = isFactoryAdmin(role) || verifiedReviewAccess === reviewAccessKey
+    ? menuItems
+    : menuItems.filter((item) => item.key !== '/piece-work-review');
 
   const menu = (
     <Menu
@@ -134,7 +154,7 @@ const MainLayout = () => {
       theme="light"
       mode="inline"
       selectedKeys={selected ? [selected] : []}
-      items={menuItems}
+      items={visibleMenuItems}
       onClick={onMenuClick}
     />
   );
@@ -152,7 +172,7 @@ const MainLayout = () => {
           <div className="logo-container">
             {collapsed ? <BrandMark variant="light" /> : <BrandLockup variant="light" />}
           </div>
-          <Menu theme="light" mode="inline" selectedKeys={selected ? [selected] : []} items={menuItems} onClick={onMenuClick} className="main-menu" />
+          <Menu theme="light" mode="inline" selectedKeys={selected ? [selected] : []} items={visibleMenuItems} onClick={onMenuClick} className="main-menu" />
           {versionEntry}
         </Sider>
       )}

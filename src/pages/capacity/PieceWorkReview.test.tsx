@@ -16,8 +16,8 @@ vi.mock('../../services/pieceWork', async () => {
     ...actual,
     pieceWorkApi: {
       ...actual.pieceWorkApi,
-      listAnomalies: (...args: unknown[]) => listAnomalies(...args),
-      reviewAnomaly: (...args: unknown[]) => reviewAnomaly(...args),
+      listVerification: (...args: unknown[]) => listAnomalies(...args),
+      reviewVerification: (...args: unknown[]) => reviewAnomaly(...args),
     },
   };
 });
@@ -43,25 +43,27 @@ function renderReview() {
 }
 
 const anomaly = {
-  id: 'a1',
-  pieceWorkId: 'w1',
-  type: 'HIGH_DAILY_QUANTITY' as const,
-  employeeId: 'e1',
-  employeeName: '张三',
-  planId: 'p1',
-  planName: '圆领T恤',
-  processId: 's1',
-  processName: '缝制',
-  quantity: 120,
-  reason: '单日数量高于参考范围',
+  fingerprint: 'fp-1',
+  type: 'HIGH_DAILY_OUTPUT' as const,
   status: 'PENDING' as const,
+  details: {
+    pieceWorkId: 'w1',
+    employeeId: 'e1',
+    employee: '张三',
+    planId: 'p1',
+    plan: '圆领T恤',
+    processId: 's1',
+    process: '缝制',
+    quantity: 120,
+    reason: '单日数量高于参考范围',
+  },
 };
 
 describe('PieceWorkReview', () => {
   beforeEach(() => {
     listAnomalies.mockReset();
     reviewAnomaly.mockReset();
-    listAnomalies.mockResolvedValue([anomaly]);
+    listAnomalies.mockResolvedValue({ items: [anomaly], note: '按部门负责人及管理员权限展示' });
     reviewAnomaly.mockResolvedValue('核对结果已保存');
     useFactoryStore.setState({ currentFactory: { id: 'f1', name: '一厂' }, factories: [] });
     useUserStore.setState({
@@ -81,9 +83,10 @@ describe('PieceWorkReview', () => {
     expect(screen.getByText('单日数量高于参考范围')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /属\s*实/ }));
 
-    expect(reviewAnomaly).toHaveBeenCalledWith('a1', 'VALID');
+    expect(reviewAnomaly).toHaveBeenCalledWith('fp-1', '属实');
     expect(await screen.findByText('属实')).toBeInTheDocument();
     expect(screen.getByText(/不会自动扣工资，也不会拦截计件上报/)).toBeInTheDocument();
+    expect(screen.getByText('按部门负责人及管理员权限展示')).toBeInTheDocument();
   });
 
   it('records 需更正 and opens the existing piecework editor for that record', async () => {
@@ -91,7 +94,20 @@ describe('PieceWorkReview', () => {
     renderReview();
     await user.click(await screen.findByRole('button', { name: '需更正' }));
 
-    expect(reviewAnomaly).toHaveBeenCalledWith('a1', 'CORRECTION_REQUIRED');
+    expect(reviewAnomaly).toHaveBeenCalledWith('fp-1', '需更正');
     expect(await screen.findByText('/capacity/p1?editPieceWorkId=w1')).toBeInTheDocument();
+  });
+
+  it('allows a group leader with a non-manager role to use the verification page', async () => {
+    useUserStore.setState({
+      user: { id: 'u1', username: '组长', role: 'USER', factoryId: 'f1' },
+      role: 'USER',
+    });
+    const user = userEvent.setup();
+    renderReview();
+
+    expect(await screen.findByText('张三')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '需更正' }));
+    expect(reviewAnomaly).toHaveBeenCalledWith('fp-1', '需更正');
   });
 });

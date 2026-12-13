@@ -35,38 +35,52 @@ export interface PieceWorkDetail {
 }
 
 export type PieceWorkAnomalyType =
-  | 'MISSING_REPORT'
-  | 'PROCESS_INVERSION'
-  | 'HIGH_DAILY_QUANTITY'
+  | 'MISSING_DAILY_REPORT'
+  | 'PROCESS_REVERSED'
+  | 'HIGH_DAILY_OUTPUT'
   | 'HISTORICAL_CHANGE'
-  | 'LOW_DOWNSTREAM_QUANTITY'
-  | 'OVER_TARGET_110';
+  | 'DOWNSTREAM_LOW'
+  | 'OVER_TARGET';
 
-export type PieceWorkReviewResult = 'VALID' | 'CORRECTION_REQUIRED';
-export type PieceWorkAnomalyStatus = 'PENDING' | PieceWorkReviewResult;
+export type PieceWorkReviewResult = '属实' | '需更正';
+export type PieceWorkAnomalyStatus = 'PENDING' | 'CONFIRMED' | 'NEEDS_CORRECTION';
 
-export interface PieceWorkAnomaly {
-  id: string;
+type VerificationEntity = string | {
+  id?: string;
+  name?: string;
+  productName?: string;
+};
+
+export interface PieceWorkVerificationDetails {
+  employee?: VerificationEntity;
+  employeeId?: string;
+  employeeName?: string;
+  plan?: VerificationEntity;
+  planId?: string;
+  planName?: string;
+  process?: VerificationEntity;
+  processId?: string;
+  processName?: string;
   pieceWorkId?: string | null;
+  quantity?: number;
+  reason?: string;
+}
+
+export interface PieceWorkVerificationItem {
+  fingerprint: string;
   type: PieceWorkAnomalyType;
-  employeeId: string;
-  employeeName: string;
-  planId: string;
-  planName: string;
-  processId: string;
-  processName: string;
-  quantity: number;
-  reason: string;
   status: PieceWorkAnomalyStatus;
+  result?: PieceWorkReviewResult | null;
+  details: PieceWorkVerificationDetails;
 }
 
 const ANOMALY_TYPE_LABEL: Record<PieceWorkAnomalyType, string> = {
-  MISSING_REPORT: '应报未报',
-  PROCESS_INVERSION: '工序倒挂',
-  HIGH_DAILY_QUANTITY: '单日偏高',
+  MISSING_DAILY_REPORT: '应报未报',
+  PROCESS_REVERSED: '工序倒挂',
+  HIGH_DAILY_OUTPUT: '单日偏高',
   HISTORICAL_CHANGE: '改历史',
-  LOW_DOWNSTREAM_QUANTITY: '后道明显偏低',
-  OVER_TARGET_110: '累计超过目标 110%',
+  DOWNSTREAM_LOW: '后道明显偏低',
+  OVER_TARGET: '累计超过目标 110%',
 };
 
 export function pieceWorkAnomalyTypeLabel(type: PieceWorkAnomalyType): string {
@@ -90,13 +104,20 @@ export const pieceWorkApi = {
     return result.message;
   },
 
-  listAnomalies: async () => {
-    const result = await apiGet<{ anomalies: PieceWorkAnomaly[] }>(endpoints.pieceWorkAnomalies);
-    return requireList<PieceWorkAnomaly>(result, 'anomalies');
+  listVerification: async (quiet = false) => {
+    const result = await apiGet<{ items: PieceWorkVerificationItem[]; note?: string }>(
+      endpoints.pieceWorkVerification,
+      undefined,
+      quiet ? { skipErrorToast: true } : undefined,
+    );
+    return {
+      items: requireList<PieceWorkVerificationItem>(result, 'items'),
+      note: result.note,
+    };
   },
 
-  reviewAnomaly: async (id: string, result: PieceWorkReviewResult) => {
-    const response = await apiPut(endpoints.pieceWorkAnomalyReview(id), { result });
+  reviewVerification: async (fingerprint: string, result: PieceWorkReviewResult) => {
+    const response = await apiPost(endpoints.pieceWorkVerificationReview(fingerprint), { result });
     return response.message;
   },
 
