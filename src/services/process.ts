@@ -24,12 +24,21 @@ export interface GenerateProcessInput {
   planId?: string;
 }
 
-export interface GeneratedProcesses {
-  processes: ProcessStep[];
-  matched: boolean;
-  source: string;
-  message: string;
+export interface ProcessGenerationProgress {
+  status: '生成中' | '完成' | '失败';
+  completedSections?: number;
+  totalSections?: number;
+  percent?: number;
+  currentSection?: string;
+  processes?: ProcessStep[];
+  source?: string;
+  matched?: boolean;
   generationId?: string;
+  error?: string;
+}
+
+export interface ProcessGenerationJob {
+  jobId: string;
 }
 
 export interface ProcessInsertInput {
@@ -103,18 +112,22 @@ export const processApi = {
     return result.message;
   },
 
-  generate: async (input: GenerateProcessInput): Promise<GeneratedProcesses> => {
-    const result = await apiPost<{ processes: ProcessStep[]; matched: boolean; source: string; generationId?: string }>(
+  createGenerationJob: async (input: GenerateProcessInput): Promise<ProcessGenerationJob> => {
+    const result = await apiPost<{ jobId: string }>(
       endpoints.generateProcesses,
       input,
+      { timeout: 5000 },
     );
-    return {
-      message: result.message,
-      processes: requireList<ProcessStep>(result, 'processes'),
-      matched: result.matched === true,
-      source: result.source,
-      generationId: result.generationId,
-    };
+    if (!result.jobId) throw new Error('响应缺少 jobId');
+    return { jobId: result.jobId };
+  },
+
+  getGenerationProgress: async (jobId: string): Promise<ProcessGenerationProgress> => {
+    return apiGet<ProcessGenerationProgress>(
+      endpoints.generateProcessJob(jobId),
+      undefined,
+      { timeout: 5000, skipErrorToast: true },
+    );
   },
 
   save: async (planId: string, processes: ProcessStep[], generationId?: string) => {

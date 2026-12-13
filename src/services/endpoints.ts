@@ -27,6 +27,7 @@ export const endpoints = {
   plans: '/capacity/production-plans',
   plan: (id: string) => `/capacity/production-plans/${id}`,
   generateProcesses: '/processes/generate',
+  generateProcessJob: (jobId: string) => `/processes/generate/${encodeURIComponent(jobId)}`,
   processes: '/processes',
   replaceProcesses: '/processes/replace',
   process: (id: string) => `/processes/${id}`,
