@@ -15,6 +15,7 @@ import Personnel from './pages/personnel/Personnel';
 import PersonnelDetail from './pages/personnel/PersonnelDetail';
 import Capacity from './pages/capacity/Capacity';
 import CapacityDetail from './pages/capacity/CapacityDetail';
+import PieceWorkReview from './pages/capacity/PieceWorkReview';
 import StyleArchive from './pages/style/StyleArchive';
 import StyleDetail from './pages/style/StyleDetail';
 import GroupCapacityEntry from './pages/capacity/GroupCapacityEntry';
@@ -49,6 +50,7 @@ function App() {
               <Route path="styles/:id" element={<StyleDetail />} />
               <Route path="capacity" element={<Capacity />} />
               <Route path="capacity/:id" element={<CapacityDetail />} />
+              <Route path="piece-work-review" element={<PieceWorkReview />} />
               <Route path="salary" element={<Salary />} />
               <Route path="personal-settings" element={<PersonalSettings />} />
               <Route

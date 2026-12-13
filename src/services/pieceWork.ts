@@ -1,6 +1,6 @@
 import { requireList } from '../domain/apiEnvelope';
 import { formatSalaryMonth } from '../domain/salary';
-import { apiGet, apiPost } from './http';
+import { apiGet, apiPost, apiPut } from './http';
 import { endpoints } from './endpoints';
 
 export interface PieceWork {
@@ -34,6 +34,59 @@ export interface PieceWorkDetail {
   amount: number;
 }
 
+export type PieceWorkAnomalyType =
+  | 'MISSING_DAILY_REPORT'
+  | 'PROCESS_REVERSED'
+  | 'HIGH_DAILY_OUTPUT'
+  | 'HISTORICAL_CHANGE'
+  | 'DOWNSTREAM_LOW'
+  | 'OVER_TARGET';
+
+export type PieceWorkReviewResult = '属实' | '需更正';
+export type PieceWorkAnomalyStatus = 'PENDING' | 'CONFIRMED' | 'NEEDS_CORRECTION';
+
+type VerificationEntity = string | {
+  id?: string;
+  name?: string;
+  productName?: string;
+};
+
+export interface PieceWorkVerificationDetails {
+  employee?: VerificationEntity;
+  employeeId?: string;
+  employeeName?: string;
+  plan?: VerificationEntity;
+  planId?: string;
+  planName?: string;
+  process?: VerificationEntity;
+  processId?: string;
+  processName?: string;
+  pieceWorkId?: string | null;
+  quantity?: number;
+  reason?: string;
+}
+
+export interface PieceWorkVerificationItem {
+  fingerprint: string;
+  type: PieceWorkAnomalyType;
+  status: PieceWorkAnomalyStatus;
+  result?: PieceWorkReviewResult | null;
+  details: PieceWorkVerificationDetails;
+}
+
+const ANOMALY_TYPE_LABEL: Record<PieceWorkAnomalyType, string> = {
+  MISSING_DAILY_REPORT: '应报未报',
+  PROCESS_REVERSED: '工序倒挂',
+  HIGH_DAILY_OUTPUT: '单日偏高',
+  HISTORICAL_CHANGE: '改历史',
+  DOWNSTREAM_LOW: '后道明显偏低',
+  OVER_TARGET: '累计超过目标 110%',
+};
+
+export function pieceWorkAnomalyTypeLabel(type: PieceWorkAnomalyType): string {
+  return ANOMALY_TYPE_LABEL[type] || type;
+}
+
 export const pieceWorkApi = {
   list: async (planId: string) => {
     const result = await apiGet<{ pieceWorks: PieceWork[] }>(endpoints.planPieceWorks(planId));
@@ -44,6 +97,28 @@ export const pieceWorkApi = {
     const result = await apiPost<{ pieceWork: PieceWork }>(endpoints.pieceWorks, input);
     if (!result.pieceWork) throw new Error('响应缺少 pieceWork');
     return { message: result.message, pieceWork: result.pieceWork };
+  },
+
+  update: async (id: string, input: PieceWorkInput) => {
+    const result = await apiPut(endpoints.pieceWork(id), input);
+    return result.message;
+  },
+
+  listVerification: async (quiet = false) => {
+    const result = await apiGet<{ items: PieceWorkVerificationItem[]; note?: string }>(
+      endpoints.pieceWorkVerification,
+      undefined,
+      quiet ? { skipErrorToast: true } : undefined,
+    );
+    return {
+      items: requireList<PieceWorkVerificationItem>(result, 'items'),
+      note: result.note,
+    };
+  },
+
+  reviewVerification: async (fingerprint: string, result: PieceWorkReviewResult) => {
+    const response = await apiPost(endpoints.pieceWorkVerificationReview(fingerprint), { result });
+    return response.message;
   },
 
   details: async (query: { month: string; employeeId?: string; planId?: string }) => {

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Alert, Button, ConfigProvider, Drawer, Dropdown, Empty, Grid, Layout, Menu, Modal, Select, Space, Spin, Typography, message } from 'antd';
 import {
   ApartmentOutlined,
+  AuditOutlined,
   BuildOutlined,
   DollarOutlined,
   LogoutOutlined,
@@ -17,9 +18,11 @@ import {
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { authApi } from '../services/auth';
 import { factoryApi } from '../services/factory';
+import { pieceWorkApi } from '../services/pieceWork';
 import { useFactoryStore } from '../stores/factoryStore';
 import { useUserStore } from '../stores/userStore';
 import { BrandLockup, BrandMark } from '../components/BrandLockup';
+import { useAccess } from '../hooks/useAccess';
 import { brand, navTone } from '../theme';
 import { changelogApi, type ChangelogGroups } from '../services/changelog';
 import './MainLayout.css';
@@ -47,6 +50,7 @@ const menuItems = [
   { key: '/personnel', label: '员工', icon: <TeamOutlined aria-hidden /> },
   { key: '/styles', label: '款式工艺档案', icon: <SkinOutlined aria-hidden /> },
   { key: '/capacity', label: '生产计划', icon: <BarChartOutlined aria-hidden /> },
+  { key: '/piece-work-review', label: '计件异常核对', icon: <AuditOutlined aria-hidden /> },
   { key: '/salary', label: '工资', icon: <DollarOutlined aria-hidden /> },
 ];
 
@@ -61,8 +65,22 @@ const MainLayout = () => {
   const [changelogLoading, setChangelogLoading] = useState(false);
   const [changelogError, setChangelogError] = useState(false);
   const { user, clearAuth } = useUserStore();
+  const { role, canWriteCore } = useAccess();
   const { factories, currentFactory, setFactories, setCurrentFactory } = useFactoryStore();
   const isPlatformAdmin = (user?.role || '').toUpperCase() === 'SUPER_ADMIN';
+  const [verificationAccessKey, setVerificationAccessKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    if (canWriteCore || isPlatformAdmin || !currentFactory?.id) return () => { active = false; };
+    const accessKey = `${user?.id ?? ''}:${currentFactory.id}:${role ?? ''}`;
+    pieceWorkApi.listVerification(true)
+      .then(({ items }) => {
+        if (active) setVerificationAccessKey(items.length > 0 ? accessKey : null);
+      })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, [canWriteCore, currentFactory?.id, isPlatformAdmin, role, user?.id]);
 
   useEffect(() => {
     let alive = true;
@@ -127,6 +145,11 @@ const MainLayout = () => {
   };
 
   const selected = menuItems.find((item) => location.pathname === item.key || location.pathname.startsWith(`${item.key}/`))?.key;
+  const accessKey = `${user?.id ?? ''}:${currentFactory?.id ?? ''}:${role ?? ''}`;
+  const canReviewPieceWork = canWriteCore || isPlatformAdmin || verificationAccessKey === accessKey;
+  const visibleMenuItems = canReviewPieceWork
+    ? menuItems
+    : menuItems.filter((item) => item.key !== '/piece-work-review');
 
   const menu = (
     <Menu
@@ -134,7 +157,7 @@ const MainLayout = () => {
       theme="light"
       mode="inline"
       selectedKeys={selected ? [selected] : []}
-      items={menuItems}
+      items={visibleMenuItems}
       onClick={onMenuClick}
     />
   );
@@ -152,7 +175,7 @@ const MainLayout = () => {
           <div className="logo-container">
             {collapsed ? <BrandMark variant="light" /> : <BrandLockup variant="light" />}
           </div>
-          <Menu theme="light" mode="inline" selectedKeys={selected ? [selected] : []} items={menuItems} onClick={onMenuClick} className="main-menu" />
+          <Menu theme="light" mode="inline" selectedKeys={selected ? [selected] : []} items={visibleMenuItems} onClick={onMenuClick} className="main-menu" />
           {versionEntry}
         </Sider>
       )}
