@@ -1,11 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Button, Empty, Space, message } from 'antd';
+import dayjs from 'dayjs';
+import timezone from 'dayjs/plugin/timezone';
+import utc from 'dayjs/plugin/utc';
 import { useNavigate } from 'react-router-dom';
 import AppTable from '../../components/AppTable';
 import { readErrorMessage } from '../../domain/apiEnvelope';
 import { useAccess } from '../../hooks/useAccess';
 import { pieceWorkAnomalyTypeLabel, pieceWorkApi, type PieceWorkVerificationItem, type PieceWorkReviewResult } from '../../services/pieceWork';
 import { useFactoryStore } from '../../stores/factoryStore';
+
+dayjs.extend(utc);
+dayjs.extend(timezone);
 
 const PieceWorkReview = () => {
   const factory = useFactoryStore((state) => state.currentFactory);
@@ -74,28 +80,36 @@ const PieceWorkReview = () => {
         return;
       }
 
+      if (row.type === 'HISTORICAL_CHANGE') {
+        message.info('核对结果已保存。未能唯一定位对应计件，请由有权限的管理员或经理核实后修改。');
+        setSavingId(undefined);
+        return;
+      }
+
       const { details } = row;
       const planId = details.planId || entityId(details.plan);
       const employeeId = details.employeeId || entityId(details.employee);
       const processId = details.processId || entityId(details.process);
-      if (!planId || !employeeId || !processId) {
-        message.info('核对结果已保存。异常信息不足以定位单条计件，请由有权限的管理员或经理核实后修改。');
+      if (!planId || !employeeId || !processId || !details.date) {
+        message.info('核对结果已保存。异常信息不足以定位单条计件，请到计划详情里人工选择并修改。');
         setSavingId(undefined);
         return;
       }
 
       try {
-        const candidates = (await pieceWorkApi.list(planId)).filter((piece) => (
+        const pieces = (await pieceWorkApi.list(planId)).filter((piece) => (
           piece.employeeId === employeeId
           && piece.processId === processId
-          && (details.quantity == null || piece.quantity === details.quantity)
         ));
-        if (candidates.length === 1) {
+        const candidates = pieces.filter((piece) => piece.completedAt
+          && dayjs(piece.completedAt).isValid()
+          && dayjs(piece.completedAt).tz('Asia/Shanghai').format('YYYY-MM-DD') === details.date);
+        if (candidates.length === 1 && pieces.every((piece) => piece.completedAt && dayjs(piece.completedAt).isValid())) {
           navigate(`/capacity/${encodeURIComponent(planId)}?${new URLSearchParams({
             editPieceWorkId: candidates[0].id,
           }).toString()}`);
         } else {
-          message.info('核对结果已保存。未能唯一定位对应计件，请由有权限的管理员或经理核实后修改。');
+          message.info('核对结果已保存。未能唯一定位对应计件，请到计划详情里人工选择并修改。');
         }
       } catch {
         message.info('核对结果已保存，但计件列表加载失败，请由有权限的管理员或经理核实后修改。');
@@ -139,7 +153,7 @@ const PieceWorkReview = () => {
           { title: '员工', render: (_value, row) => entityLabel(row.details.employeeName || row.details.employee) || '—' },
           { title: '生产计划', render: (_value, row) => entityLabel(row.details.planName || row.details.plan) || '—' },
           { title: '工序', render: (_value, row) => entityLabel(row.details.processName || row.details.process) || '—' },
-          { title: '数量', render: (_value, row) => row.details.quantity ?? '—', align: 'right' },
+          { title: '数量', render: (_value, row) => (row.type === 'HISTORICAL_CHANGE' ? row.details.current : row.details.quantity) ?? '—', align: 'right' },
           { title: '原因', render: (_value, row) => row.details.reason || '—' },
           {
             title: '核对结果',
