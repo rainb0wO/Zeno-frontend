@@ -1,8 +1,8 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App as AntdApp, ConfigProvider, message } from 'antd';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../domain/apiEnvelope';
 import { UNIT_PRICE_MESSAGE } from '../../domain/unitPrice';
 import { processApi } from '../../services/process';
@@ -79,7 +79,26 @@ function renderDetail() {
   );
 }
 
+async function destroyMessages() {
+  await act(async () => {
+    message.destroy();
+  });
+  await waitFor(() => {
+    expect(document.querySelector('.ant-message-notice')).not.toBeInTheDocument();
+  });
+}
+
 describe('CapacityDetail processes', () => {
+  beforeAll(() => {
+    ConfigProvider.config({
+      holderRender: (children) => <ConfigProvider theme={{ token: { motion: false } }}>{children}</ConfigProvider>,
+    });
+  });
+  afterAll(() => {
+    ConfigProvider.config({ holderRender: undefined });
+  });
+  afterEach(destroyMessages);
+
   beforeEach(() => {
     getPlan.mockReset();
     listProcesses.mockReset();
@@ -122,6 +141,16 @@ describe('CapacityDetail processes', () => {
       isAuthenticated: true,
       role: 'ADMIN',
     });
+  });
+
+  it('removes active messages during cleanup', async () => {
+    await act(async () => {
+      void message.success('测试提示');
+    });
+    expect(await screen.findByText('测试提示')).toBeInTheDocument();
+
+    await destroyMessages();
+    expect(screen.queryByText('测试提示')).not.toBeInTheDocument();
   });
 
   it('shows the returned status and flags', async () => {
