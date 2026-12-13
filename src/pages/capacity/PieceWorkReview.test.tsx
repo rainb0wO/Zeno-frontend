@@ -104,16 +104,30 @@ describe('PieceWorkReview', () => {
     expect(await screen.findByText('/capacity/p1?editPieceWorkId=w1')).toBeInTheDocument();
   });
 
-  it('does not expose review actions when backend response cannot identify group-leader access', async () => {
+  it('allows a group leader with backend-filtered anomalies to submit a review', async () => {
     useUserStore.setState({
       user: { id: 'u1', username: '组长', role: 'USER', factoryId: 'f1' },
       role: 'USER',
     });
+    const user = userEvent.setup();
     renderReview();
 
     expect(await screen.findByText('张三')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /属\s*实/ }));
+    expect(reviewAnomaly).toHaveBeenCalledWith('fp-1', '属实');
+  });
+
+  it('keeps an empty filtered list read-only for a user without an identifiable review role', async () => {
+    useUserStore.setState({
+      user: { id: 'u1', username: '员工', role: 'USER', factoryId: 'f1' },
+      role: 'USER',
+    });
+    listAnomalies.mockResolvedValue({ items: [], note: '' });
+    renderReview();
+
+    expect(await screen.findByText('暂无异常计件')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '需更正' })).not.toBeInTheDocument();
-    expect(screen.getByText(/接口未返回权限标识/)).toBeInTheDocument();
+    expect(screen.getByText(/列表为空时无法区分组长暂无异常和无核对权限账号/)).toBeInTheDocument();
     expect(reviewAnomaly).not.toHaveBeenCalled();
   });
 

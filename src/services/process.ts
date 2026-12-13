@@ -21,13 +21,24 @@ export interface GenerateProcessInput {
   clothingType: string;
   craftType: string;
   material: string;
+  planId?: string;
 }
 
-export interface GeneratedProcesses {
-  processes: ProcessStep[];
-  matched: boolean;
-  source: string;
-  message: string;
+export interface ProcessGenerationProgress {
+  status: '生成中' | '完成' | '失败';
+  completedSections?: number;
+  totalSections?: number;
+  percent?: number;
+  currentSection?: string;
+  processes?: ProcessStep[];
+  source?: string;
+  matched?: boolean;
+  generationId?: string;
+  error?: string;
+}
+
+export interface ProcessGenerationJob {
+  jobId: string;
 }
 
 export interface ProcessInsertInput {
@@ -101,23 +112,29 @@ export const processApi = {
     return result.message;
   },
 
-  generate: async (input: GenerateProcessInput): Promise<GeneratedProcesses> => {
-    const result = await apiPost<{ processes: ProcessStep[]; matched: boolean; source: string }>(
+  createGenerationJob: async (input: GenerateProcessInput): Promise<ProcessGenerationJob> => {
+    const result = await apiPost<{ jobId: string }>(
       endpoints.generateProcesses,
       input,
+      { timeout: 5000 },
     );
-    return {
-      message: result.message,
-      processes: requireList<ProcessStep>(result, 'processes'),
-      matched: result.matched === true,
-      source: result.source,
-    };
+    if (!result.jobId) throw new Error('未能创建工序生成任务，请重试');
+    return { jobId: result.jobId };
   },
 
-  save: async (planId: string, processes: ProcessStep[]) => {
+  getGenerationProgress: async (jobId: string): Promise<ProcessGenerationProgress> => {
+    return apiGet<ProcessGenerationProgress>(
+      endpoints.generateProcessJob(jobId),
+      undefined,
+      { timeout: 5000, skipErrorToast: true },
+    );
+  },
+
+  save: async (planId: string, processes: ProcessStep[], generationId?: string) => {
     const result = await apiPost<{ count: number; processes: ProcessRecord[] }>(endpoints.processes, {
       planId,
       processes: processes.map(writeStep),
+      ...(generationId ? { generationId } : {}),
     });
     return {
       message: result.message,
@@ -126,10 +143,11 @@ export const processApi = {
     };
   },
 
-  replace: async (planId: string, input: ProcessReplaceInput) => {
+  replace: async (planId: string, input: ProcessReplaceInput, generationId?: string) => {
+    const body = replaceRequestBody(planId, input);
     const result = await apiPost<{ count: number; processes: ProcessRecord[] }>(
       endpoints.replaceProcesses,
-      replaceRequestBody(planId, input),
+      generationId ? { ...body, generationId } : body,
     );
     return {
       message: result.message,

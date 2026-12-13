@@ -15,6 +15,10 @@ export function isFactoryAdmin(role: string | null | undefined): boolean {
   return canonicalRole(role) === 'ADMIN';
 }
 
+export function isPlatformAdmin(role: string | null | undefined): boolean {
+  return canonicalRole(role) === 'SUPER_ADMIN';
+}
+
 /** 计划、工序、计件、工资、厂区、款式工艺档案。 */
 export function canWriteCore(role: string | null | undefined): boolean {
   const normalized = canonicalRole(role);

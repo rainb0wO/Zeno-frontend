@@ -13,14 +13,16 @@ import {
   BarChartOutlined,
   FundOutlined,
   SkinOutlined,
+  SettingOutlined,
 } from '@ant-design/icons';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { authApi } from '../services/auth';
 import { factoryApi } from '../services/factory';
+import { pieceWorkApi } from '../services/pieceWork';
 import { useFactoryStore } from '../stores/factoryStore';
 import { useUserStore } from '../stores/userStore';
 import { BrandLockup, BrandMark } from '../components/BrandLockup';
-import { isFactoryAdmin } from '../domain/roles';
+import { useAccess } from '../hooks/useAccess';
 import { brand, navTone } from '../theme';
 import { changelogApi, type ChangelogGroups } from '../services/changelog';
 import './MainLayout.css';
@@ -63,8 +65,22 @@ const MainLayout = () => {
   const [changelogLoading, setChangelogLoading] = useState(false);
   const [changelogError, setChangelogError] = useState(false);
   const { user, clearAuth } = useUserStore();
-  const role = useUserStore((state) => state.role);
+  const { role, canWriteCore } = useAccess();
   const { factories, currentFactory, setFactories, setCurrentFactory } = useFactoryStore();
+  const isPlatformAdmin = (user?.role || '').toUpperCase() === 'SUPER_ADMIN';
+  const [verificationAccessKey, setVerificationAccessKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    if (canWriteCore || isPlatformAdmin || !currentFactory?.id) return () => { active = false; };
+    const accessKey = `${user?.id ?? ''}:${currentFactory.id}:${role ?? ''}`;
+    pieceWorkApi.listVerification(true)
+      .then(({ items }) => {
+        if (active) setVerificationAccessKey(items.length > 0 ? accessKey : null);
+      })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, [canWriteCore, currentFactory?.id, isPlatformAdmin, role, user?.id]);
 
   useEffect(() => {
     let alive = true;
@@ -129,7 +145,9 @@ const MainLayout = () => {
   };
 
   const selected = menuItems.find((item) => location.pathname === item.key || location.pathname.startsWith(`${item.key}/`))?.key;
-  const visibleMenuItems = isFactoryAdmin(role)
+  const accessKey = `${user?.id ?? ''}:${currentFactory?.id ?? ''}:${role ?? ''}`;
+  const canReviewPieceWork = canWriteCore || isPlatformAdmin || verificationAccessKey === accessKey;
+  const visibleMenuItems = canReviewPieceWork
     ? menuItems
     : menuItems.filter((item) => item.key !== '/piece-work-review');
 
@@ -247,11 +265,15 @@ const MainLayout = () => {
                 menu={{
                   items: [
                     { key: 'settings', label: '个人设置', icon: <UserOutlined /> },
+                    ...(isPlatformAdmin
+                      ? [{ key: 'ai-settings', label: '智能体密钥设置', icon: <SettingOutlined /> }]
+                      : []),
                     { key: 'logout', label: '退出登录', icon: <LogoutOutlined />, danger: true },
                   ],
                   onClick: ({ key }) => {
                     if (key === 'logout') logout();
                     if (key === 'settings') navigate('/personal-settings');
+                    if (key === 'ai-settings') navigate('/ai-settings');
                   },
                 }}
               >

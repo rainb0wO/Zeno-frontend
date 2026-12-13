@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import MainLayout from './MainLayout';
 import { appTheme, brand, navTone } from '../theme';
 import { useUserStore } from '../stores/userStore';
+import { useFactoryStore } from '../stores/factoryStore';
 import { authApi } from '../services/auth';
 import { changelogApi } from '../services/changelog';
 
@@ -35,6 +36,13 @@ vi.mock('../services/changelog', () => ({
 }));
 
 const menuLabels = ['生产看板', '厂区', '部门', '员工', '款式工艺档案', '生产计划', '计件异常核对', '工资'];
+const verificationList = vi.hoisted(() => vi.fn(async () => ({ items: [], note: '' })));
+
+vi.mock('../services/pieceWork', () => ({
+  pieceWorkApi: {
+    listVerification: (...args: unknown[]) => verificationList(...args),
+  },
+}));
 
 function matchMediaFor(desktop: boolean) {
   return (query: string) => ({
@@ -73,6 +81,9 @@ function renderAt(path: string) {
 
 describe('MainLayout 侧栏', () => {
   beforeEach(() => {
+    verificationList.mockReset();
+    verificationList.mockResolvedValue({ items: [], note: '' });
+    useFactoryStore.setState({ currentFactory: { id: 'f1', name: '一厂' }, factories: [] });
     useUserStore.setState({
       user: { id: 'u1', username: '林可', role: 'ADMIN', factoryId: 'f1' },
       token: 'token',
@@ -112,32 +123,45 @@ describe('MainLayout 侧栏', () => {
     expect(sider?.querySelector('.brand-lockup img')).toHaveAttribute('src', '/brand/lockup-light/lockup.png');
   });
 
-  it('only shows verification navigation to administrators when no backend access marker exists', async () => {
+  it('shows verification navigation to group leaders when the filtered list contains their anomalies', async () => {
     useUserStore.setState({
       user: { id: 'u1', username: '组长', role: 'USER', factoryId: 'f1' },
       role: 'USER',
     });
-    const authorized = renderAt('/capacity');
-    expect(await screen.findByRole('menuitem', { name: '生产计划' })).toBeInTheDocument();
-    expect(screen.queryByRole('menuitem', { name: '计件异常核对' })).not.toBeInTheDocument();
-    authorized.unmount();
-
-    useUserStore.setState({
-      user: { id: 'u3', username: '林可', role: 'ADMIN', factoryId: 'f1' },
-      role: 'ADMIN',
-    });
+    verificationList.mockResolvedValueOnce({ items: [{ fingerprint: 'fp1' }], note: '' });
     renderAt('/capacity');
     expect(await screen.findByRole('menuitem', { name: '计件异常核对' })).toBeInTheDocument();
   });
 
-  it('hides the verification sidebar entry from a manager without an explicit backend permission marker', async () => {
+  it('hides verification navigation from non-reviewers when their filtered list is empty', async () => {
+    useUserStore.setState({
+      user: { id: 'u1', username: '员工', role: 'USER', factoryId: 'f1' },
+      role: 'USER',
+    });
+    renderAt('/capacity');
+    expect(await screen.findByRole('menuitem', { name: '生产计划' })).toBeInTheDocument();
+    expect(verificationList).toHaveBeenCalledWith(true);
+    expect(screen.queryByRole('menuitem', { name: '计件异常核对' })).not.toBeInTheDocument();
+  });
+
+  it('shows verification navigation to managers even when there are no anomalies', async () => {
     useUserStore.setState({
       user: { id: 'u2', username: '经理', role: 'MANAGER', factoryId: 'f1' },
       role: 'MANAGER',
     });
     renderAt('/capacity');
-    expect(await screen.findByRole('menuitem', { name: '生产计划' })).toBeInTheDocument();
-    expect(screen.queryByRole('menuitem', { name: '计件异常核对' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('menuitem', { name: '计件异常核对' })).toBeInTheDocument();
+    expect(verificationList).not.toHaveBeenCalled();
+  });
+
+  it('shows verification navigation to platform administrators', async () => {
+    useUserStore.setState({
+      user: { id: 'u3', username: '平台管理员', role: 'SUPER_ADMIN', factoryId: 'f1' },
+      role: 'SUPER_ADMIN',
+    });
+    renderAt('/capacity');
+    expect(await screen.findByRole('menuitem', { name: '计件异常核对' })).toBeInTheDocument();
+    expect(verificationList).not.toHaveBeenCalled();
   });
 
   it('点击菜单进入原来的页面', async () => {

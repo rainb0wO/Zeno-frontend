@@ -10,13 +10,14 @@ export interface DashboardPlan {
   id: string;
   name: string;
   targetQty: number;
+  targetKnown?: boolean;
   completedQty: number | null;
   /** 该计划在统计日内的产量。新字段是 todayQty；旧接口才把 actual 当作今日产量。 */
   todayOutput: number | null;
   status?: string;
   endDate?: string;
-  delayed?: boolean;
   dueSoon?: boolean;
+  overproduced?: boolean;
   processes: DashboardProcessProgress[];
 }
 
@@ -24,7 +25,7 @@ export interface ProductionSnapshot {
   inProgressCount: number | null;
   todayOutput: number | null;
   completedQty: number | null;
-  targetQty: number | null;
+  inProgressTargetQty: number | null;
   delayedCount: number | null;
   dueSoonCount: number | null;
 }
@@ -40,12 +41,12 @@ export interface DashboardOverview {
 }
 
 export interface BoardView {
-  inProgressCount: number;
-  /** 接口没给进行中总数时，用已返回的计划条数。 */
+  inProgressCount: number | null;
+  /** 接口没给进行中总数时，只统计已返回的计划。 */
   inProgressPartial: boolean;
   todayOutput: number;
   completedQty: number | null;
-  targetQty: number | null;
+  inProgressTargetQty: number | null;
   /** 汇总缺失、只能把已返回计划相加时为 true。 */
   completionPartial: boolean;
   delayedCount: number | null;
@@ -129,12 +130,13 @@ function readPlan(item: unknown): DashboardPlan {
     id: readText(row, 'id') || readText(row, 'planId') || '',
     name: typeof row.name === 'string' ? row.name : '',
     targetQty: readTarget(row),
+    targetKnown: optionalNum(row, 'targetQty') != null || optionalNum(row, 'plan') != null,
     completedQty: readCompleted(row),
     todayOutput: readToday(row),
     status: readText(row, 'status'),
     endDate: readText(row, 'endDate'),
-    delayed: readFlag(row, 'delayed'),
     dueSoon: readFlag(row, 'dueSoon'),
+    overproduced: readFlag(row, 'overproduced'),
     processes,
   };
 }
@@ -143,7 +145,7 @@ const emptyProduction = (): ProductionSnapshot => ({
   inProgressCount: null,
   todayOutput: null,
   completedQty: null,
-  targetQty: null,
+  inProgressTargetQty: null,
   delayedCount: null,
   dueSoonCount: null,
 });
@@ -191,7 +193,7 @@ export function readDashboard(body: unknown): DashboardOverview {
       inProgressCount: firstNum(summarySources, 'inProgressCount'),
       todayOutput: firstNum(summarySources, 'todayOutput'),
       completedQty: firstNum(summarySources, 'completedQty'),
-      targetQty: firstNum([board, production], 'inProgressTargetQty') ?? firstNum(summarySources, 'targetQty'),
+      inProgressTargetQty: firstNum(summarySources, 'inProgressTargetQty'),
       delayedCount: firstNum(summarySources, 'delayedCount'),
       dueSoonCount: firstNum(summarySources, 'dueSoonCount'),
     },
@@ -202,39 +204,34 @@ export function readDashboard(body: unknown): DashboardOverview {
 export function boardView(overview: DashboardOverview): BoardView {
   const { production, capacityPlans } = overview;
   const inProgressPartial = production.inProgressCount == null;
+  const withStatus = capacityPlans.filter((plan) => ['PENDING', 'IN_PROGRESS', 'COMPLETED', 'DELAYED'].includes(plan.status ?? ''));
+  const activePlans = capacityPlans.filter((plan) => plan.status === 'IN_PROGRESS' || plan.status === 'DELAYED');
   let completedQty = production.completedQty;
-  let targetQty = production.targetQty;
+  let inProgressTargetQty = production.inProgressTargetQty;
   let completionPartial = false;
-  if (completedQty == null || targetQty == null) {
-    const everyPlanHasCompletion = capacityPlans.length > 0 && capacityPlans.every((plan) => plan.completedQty != null);
-    if (everyPlanHasCompletion) {
-      completedQty = capacityPlans.reduce((sum, plan) => sum + (plan.completedQty ?? 0), 0);
-      targetQty = capacityPlans.reduce((sum, plan) => sum + plan.targetQty, 0);
-      completionPartial = production.inProgressCount != null && production.inProgressCount > capacityPlans.length;
-    } else {
-      completedQty = null;
-      targetQty = null;
-    }
+  if ((completedQty == null || inProgressTargetQty == null)
+    && capacityPlans.length > 0 && withStatus.length === capacityPlans.length
+    && activePlans.every((plan) => plan.completedQty != null && plan.targetKnown !== false)) {
+    completedQty ??= activePlans.reduce((sum, plan) => sum + (plan.completedQty ?? 0), 0);
+    inProgressTargetQty ??= activePlans.reduce((sum, plan) => sum + Math.max(0, plan.targetQty - (plan.completedQty ?? 0)), 0);
+    completionPartial = true;
   }
 
   let delayedCount = production.delayedCount;
   let dueSoonCount = production.dueSoonCount;
-  const flagged = capacityPlans.some((plan) => plan.delayed != null || plan.dueSoon != null || plan.status === 'DELAYED');
-  if (flagged) {
-    if (delayedCount == null) {
-      delayedCount = capacityPlans.filter((plan) => plan.delayed === true || plan.status === 'DELAYED').length;
-    }
-    if (dueSoonCount == null) {
-      dueSoonCount = capacityPlans.filter((plan) => plan.dueSoon === true).length;
-    }
+  if (delayedCount == null && withStatus.length > 0) {
+    delayedCount = withStatus.filter((plan) => plan.status === 'DELAYED').length;
+  }
+  if (dueSoonCount == null && capacityPlans.some((plan) => plan.dueSoon != null)) {
+    dueSoonCount = capacityPlans.filter((plan) => plan.dueSoon === true).length;
   }
 
   return {
-    inProgressCount: production.inProgressCount ?? capacityPlans.length,
+    inProgressCount: production.inProgressCount ?? (withStatus.length > 0 ? withStatus.filter((plan) => plan.status === 'IN_PROGRESS').length : null),
     inProgressPartial,
     todayOutput: production.todayOutput ?? overview.capacity.todayActual,
     completedQty,
-    targetQty,
+    inProgressTargetQty,
     completionPartial,
     delayedCount,
     dueSoonCount,

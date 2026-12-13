@@ -43,7 +43,7 @@ const sewing: Department = {
   status: 1,
   employeeCount: 4,
   children: [
-    { id: 'p1', name: '车缝', parentId: 'g1', leaderId: null, status: 1, employeeCount: 2 },
+    { id: 'p1', name: '车缝', parentId: 'g1', leaderId: 'e1', status: 1, employeeCount: 2 },
   ],
 };
 
@@ -145,12 +145,69 @@ describe('部门树', () => {
     await user.click(await screen.findByRole('button', { name: '为缝制一组添加岗位' }));
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText('在「缝制一组」下添加岗位')).toBeInTheDocument();
+    expect(within(dialog).queryByLabelText('负责人')).not.toBeInTheDocument();
+    expect(within(dialog).queryByLabelText('组长')).not.toBeInTheDocument();
     await user.type(within(dialog).getByLabelText('岗位名称'), '锁眼');
     await user.click(within(dialog).getByRole('button', { name: /保\s*存/ }));
 
     await waitFor(() => expect(createDepartment).toHaveBeenCalledWith({
       name: '锁眼',
       parentId: 'g1',
+    }));
+  });
+
+  it('edits a position without changing its existing leader', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    expect(await screen.findByText('负责人：张师傅')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '编辑车缝' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).queryByLabelText('负责人')).not.toBeInTheDocument();
+    expect(within(dialog).queryByLabelText('组长')).not.toBeInTheDocument();
+    await user.clear(within(dialog).getByLabelText('岗位名称'));
+    await user.type(within(dialog).getByLabelText('岗位名称'), '车缝岗位');
+    await user.click(within(dialog).getByRole('button', { name: /保\s*存/ }));
+
+    await waitFor(() => expect(updateDepartment).toHaveBeenCalledWith('p1', {
+      name: '车缝岗位',
+      parentId: 'g1',
+    }));
+  });
+
+  it('sets a leader when creating a group', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: '新建组' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByLabelText('组名称'), '新组');
+    await user.click(within(dialog).getByLabelText('组长'));
+    await user.click(await screen.findByText('张师傅（EMP001）'));
+    await user.click(within(dialog).getByRole('button', { name: /保\s*存/ }));
+
+    await waitFor(() => expect(createDepartment).toHaveBeenCalledWith({
+      name: '新组',
+      parentId: null,
+      leaderId: 'e1',
+    }));
+  });
+
+  it('allows clearing the leader when editing a group', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: '编辑缝制一组' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByLabelText('组长')).toBeInTheDocument();
+    const clear = dialog.querySelector('.ant-select-clear');
+    if (!clear) throw new Error('找不到组长清空按钮');
+    await user.click(clear);
+    await user.click(within(dialog).getByRole('button', { name: /保\s*存/ }));
+
+    await waitFor(() => expect(updateDepartment).toHaveBeenCalledWith('g1', {
+      name: '缝制一组',
+      parentId: null,
       leaderId: null,
     }));
   });

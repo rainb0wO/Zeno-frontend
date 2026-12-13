@@ -31,7 +31,7 @@ export const departmentApi = {
     const result = await apiPost(endpoints.departments, {
       name: input.name,
       parentId: input.parentId ?? null,
-      leaderId: input.leaderId ?? null,
+      ...(input.leaderId !== undefined ? { leaderId: input.leaderId } : {}),
       status: input.status ?? 1,
     });
     return result.message;

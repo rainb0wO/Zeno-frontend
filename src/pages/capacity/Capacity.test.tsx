@@ -93,6 +93,7 @@ describe('新建生产计划时选择款式', () => {
     renderPage();
 
     await user.click(await screen.findByRole('button', { name: '新建计划' }));
+    expect(screen.queryByLabelText('状态')).not.toBeInTheDocument();
     const card = await screen.findByRole('button', { name: /圆领T恤/ });
     expect(card).toHaveTextContent('款号');
     expect(card).toHaveTextContent('ZC-01');
@@ -115,9 +116,23 @@ describe('新建生产计划时选择款式', () => {
     expect(input.styleId).toBe('s1');
     expect(input.productName).toBe('春季圆领');
     expect(input.targetQty).toBe(20);
+    expect(input).not.toHaveProperty('status');
     expect(input).not.toHaveProperty('processes');
     expect(success).toHaveBeenCalledWith(expect.stringContaining('已复制 2 道工序'));
     success.mockRestore();
+  });
+
+  it('displays the returned status and flags without deriving them', async () => {
+    listPlans.mockResolvedValue([
+      { id: 'p1', productName: '甲', targetQty: 10, actualQty: 20, startDate: '2026-01-01', endDate: '2026-01-02', status: 'IN_PROGRESS', dueSoon: true, overproduced: false },
+      { id: 'p2', productName: '乙', targetQty: 10, actualQty: 0, startDate: '2026-01-01', endDate: '2026-01-02', status: 'DELAYED', overproduced: true },
+      { id: 'p3', productName: '丙', targetQty: 10, actualQty: 20, startDate: '2026-01-01', endDate: '2026-01-02', status: 'COMPLETED' },
+    ]);
+    renderPage();
+    expect(await screen.findByText('进行中')).toBeInTheDocument();
+    expect(screen.getByText('延期')).toBeInTheDocument();
+    expect(screen.getAllByText('即将到期')).toHaveLength(1);
+    expect(screen.getAllByText('超产')).toHaveLength(1);
   });
 
   it('still creates the plan when the picked style has no processes', async () => {

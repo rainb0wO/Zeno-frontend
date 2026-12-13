@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Alert, Button, Card, Descriptions, Form, Input, InputNumber, Modal, Select, Space, message } from 'antd';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Alert, Button, Card, Descriptions, Form, Input, InputNumber, Modal, Progress, Select, Space, message } from 'antd';
 import AppTable from '../../components/AppTable';
+import PlanFlags from '../../components/PlanFlags';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { readErrorMessage } from '../../domain/apiEnvelope';
+import { ApiError, readErrorMessage } from '../../domain/apiEnvelope';
 import { sortProcesses } from '../../domain/processOrder';
 import { useAccess } from '../../hooks/useAccess';
 import { capacityApi, planStatusLabel, type ProductionPlan } from '../../services/capacity';
@@ -15,6 +16,33 @@ import { StylePicker } from '../style/StyleCards';
 import ProcessEditor, { type ProcessInsertRequest } from './ProcessEditor';
 
 const REPLACE_CONFIRM_TEXT = '将替换全部现有工序，并且这些工序下已有计件会一并删除。';
+const GENERATION_TIMEOUT_MS = 180_000;
+const MAX_PROGRESS_RETRIES = 3;
+
+function delay(milliseconds: number): Promise<void> {
+  return new Promise((resolve) => window.setTimeout(resolve, milliseconds));
+}
+
+function processSaveError(err: unknown, fallback: string): string {
+  const backendMessage = readErrorMessage(err, fallback);
+  if (err instanceof ApiError && err.status === 409 && backendMessage.includes('生成预览已失效')) {
+    return '生成预览已失效，请重新生成';
+  }
+  return backendMessage;
+}
+
+function generationSourceLabel(source?: string): string {
+  switch ((source || '').trim().toUpperCase()) {
+    case 'GENERATED':
+      return '智能体生成';
+    case 'TEMPLATE':
+      return '已保存模板';
+    case 'FALLBACK':
+      return '固定清单';
+    default:
+      return '';
+  }
+}
 
 const CapacityDetail = () => {
   const { id } = useParams();
@@ -41,6 +69,17 @@ const CapacityDetail = () => {
   const [styleError, setStyleError] = useState('');
   const [styleSaving, setStyleSaving] = useState(false);
   const location = useLocation();
+  const [generationId, setGenerationId] = useState<string | undefined>();
+  const [generationSource, setGenerationSource] = useState('');
+  const [generationProgress, setGenerationProgress] = useState<{
+    percent?: number;
+    completedSections: number;
+    totalSections: number;
+    currentSection: string;
+  } | null>(null);
+  const [generationError, setGenerationError] = useState('');
+  const generationInProgress = useRef(false);
+  const generationRun = useRef(0);
 
   const factoryId = factory?.id;
   const orderedProcesses = sortProcesses(processes);
@@ -68,6 +107,10 @@ const CapacityDetail = () => {
 
   useEffect(() => {
     void load();
+    return () => {
+      generationRun.current += 1;
+      generationInProgress.current = false;
+    };
   }, [load]);
 
   const openPieceEditor = useCallback((piece?: PieceWork) => {
@@ -108,22 +151,110 @@ const CapacityDetail = () => {
       material: plan?.material || '',
     });
     setDrafts([]);
+    setGenerationId(undefined);
+    setGenerationSource('');
+    setGenerationError('');
+    setGenerationProgress(null);
     setReplaceConfirmOpen(false);
     setGenerateOpen(true);
   };
 
   const generate = async () => {
-    const values = await generateForm.validateFields();
+    if (generationInProgress.current) return;
+    let values;
     try {
-      const generated = await processApi.generate(values);
-      if (!generated.processes.length) {
-        message.warning('没有生成工序');
-        return;
+      values = await generateForm.validateFields();
+    } catch {
+      return;
+    }
+
+    generationInProgress.current = true;
+    const run = ++generationRun.current;
+    setDrafts([]);
+    setGenerationId(undefined);
+    setGenerationSource('');
+    setGenerationError('');
+    setGenerationProgress({
+      completedSections: 0,
+      totalSections: 5,
+      currentSection: '',
+    });
+
+    try {
+      const { jobId } = await processApi.createGenerationJob({ ...values, planId: id });
+      const deadline = Date.now() + GENERATION_TIMEOUT_MS;
+      let consecutiveFailures = 0;
+      while (generationRun.current === run) {
+        if (Date.now() >= deadline) {
+          throw new Error('工序生成超时，请重试');
+        }
+        let progress;
+        try {
+          progress = await processApi.getGenerationProgress(jobId);
+          consecutiveFailures = 0;
+        } catch (err) {
+          consecutiveFailures += 1;
+          if ((err instanceof ApiError && err.status && err.status < 500)
+            || consecutiveFailures > MAX_PROGRESS_RETRIES
+            || Date.now() >= deadline) {
+            throw err;
+          }
+          await delay(1000);
+          continue;
+        }
+        if (generationRun.current !== run) return;
+
+        if (progress.status === '失败') {
+          setGenerationProgress(null);
+          setGenerationError(progress.error || '工序生成失败');
+          return;
+        }
+
+        if (progress.status === '完成') {
+          const generatedProcesses = Array.isArray(progress.processes) ? progress.processes : [];
+          if (!generatedProcesses.length) {
+            setGenerationProgress(null);
+            setGenerationError('工序生成不完整，请重试');
+            return;
+          }
+          setGenerationProgress({
+            percent: Number.isFinite(Number(progress.percent))
+              ? Math.min(100, Math.max(0, Number(progress.percent)))
+              : 100,
+            completedSections: progress.completedSections ?? progress.totalSections ?? 5,
+            totalSections: progress.totalSections ?? 5,
+            currentSection: progress.currentSection || '',
+          });
+          setDrafts(generatedProcesses);
+          setGenerationId(progress.generationId);
+          setGenerationSource(progress.source || '');
+          message.success(progress.matched ? '已匹配工序模板，确认后保存' : `已生成 ${generatedProcesses.length} 道工序，确认后保存`);
+          await new Promise((resolve) => window.setTimeout(resolve, 350));
+          if (generationRun.current === run) setGenerationProgress(null);
+          return;
+        }
+
+        const backendPercent = Number(progress.percent);
+        setGenerationProgress({
+          percent: Number.isFinite(backendPercent) ? Math.min(99, Math.max(0, backendPercent)) : 0,
+          completedSections: progress.completedSections ?? 0,
+          totalSections: progress.totalSections ?? 5,
+          currentSection: progress.currentSection || '',
+        });
+        await delay(1000);
       }
-      setDrafts(generated.processes);
-      message.success(generated.matched ? '已匹配工序模板，确认后保存' : `已生成 ${generated.processes.length} 道工序，确认后保存`);
     } catch (err) {
-      message.error(readErrorMessage(err, '生成工序失败'));
+      if (generationRun.current === run) {
+        setGenerationProgress(null);
+        const text = err instanceof Error && err.message === '工序生成超时，请重试'
+          ? err.message
+          : err instanceof ApiError && !err.status
+            ? '查询生成进度失败，请稍后重试'
+            : readErrorMessage(err, '生成工序失败');
+        setGenerationError(text);
+      }
+    } finally {
+      if (generationRun.current === run) generationInProgress.current = false;
     }
   };
 
@@ -174,6 +305,9 @@ const CapacityDetail = () => {
   };
 
   const closeGenerate = () => {
+    generationRun.current += 1;
+    generationInProgress.current = false;
+    setGenerationProgress(null);
     setReplaceConfirmOpen(false);
     setGenerateOpen(false);
   };
@@ -190,26 +324,26 @@ const CapacityDetail = () => {
   const saveFirstDraft = async () => {
     if (!id || !drafts.length) return;
     try {
-      const saved = await processApi.save(id, drafts);
+      const saved = await processApi.save(id, drafts, generationId);
       message.success(saved.message);
       setDrafts([]);
       closeGenerate();
       await load();
     } catch (err) {
-      message.error(readErrorMessage(err, '保存工序失败'));
+      message.error(processSaveError(err, '保存工序失败'));
     }
   };
 
   const confirmReplace = async () => {
     if (!id || !drafts.length) return;
     try {
-      await processApi.replace(id, { processes: drafts });
+      await processApi.replace(id, { processes: drafts }, generationId);
       message.success('已重新生成工序');
       setDrafts([]);
       closeGenerate();
       await load();
     } catch (err) {
-      message.error(readErrorMessage(err, '重新生成工序失败'));
+      message.error(processSaveError(err, '重新生成工序失败'));
     }
   };
 
@@ -290,6 +424,7 @@ const CapacityDetail = () => {
           <Descriptions.Item label="目标产量">{plan.targetQty}</Descriptions.Item>
           <Descriptions.Item label="日期">{plan.startDate?.slice(0, 10)} 至 {plan.endDate?.slice(0, 10)}</Descriptions.Item>
           <Descriptions.Item label="状态">{planStatusLabel(plan.status)}</Descriptions.Item>
+          <Descriptions.Item label="标记"><PlanFlags dueSoon={plan.dueSoon} overproduced={plan.overproduced} /></Descriptions.Item>
           <Descriptions.Item label="款式">{[plan.clothingType, plan.craftType, plan.material].filter(Boolean).join(' / ') || '-'}</Descriptions.Item>
         </Descriptions>
       )}
@@ -364,6 +499,21 @@ const CapacityDetail = () => {
           <Form.Item name="clothingType" label="服装类型" rules={[{ required: true, message: '请填写服装类型' }]}><Input /></Form.Item>
           <Form.Item name="craftType" label="工艺" rules={[{ required: true, message: '请填写工艺' }]}><Input /></Form.Item>
           <Form.Item name="material" label="面料" rules={[{ required: true, message: '请填写面料' }]}><Input /></Form.Item>
+          {generationProgress && (
+            <div aria-live="polite" style={{ marginBottom: 16 }}>
+              <p style={{ marginBottom: 4, fontWeight: 600 }}>正在生成工序</p>
+              {generationProgress.currentSection && (
+                <p style={{ marginBottom: 4 }}>正在生成：{generationProgress.currentSection}</p>
+              )}
+              <p style={{ marginBottom: 8 }}>
+                已完成 {generationProgress.completedSections}/{generationProgress.totalSections} 个环节
+              </p>
+              <Progress percent={generationProgress.percent} />
+            </div>
+          )}
+          {generationError && (
+            <Alert type="error" showIcon style={{ marginBottom: 16 }} title={generationError} />
+          )}
           {replaceConfirmOpen ? (
             <div
               role="alertdialog"
@@ -379,24 +529,36 @@ const CapacityDetail = () => {
             </div>
           ) : (
             <Space wrap>
-              <Button onClick={generate}>生成预览</Button>
+              <Button onClick={generate} loading={Boolean(generationProgress)} disabled={Boolean(generationProgress)}>
+                生成预览
+              </Button>
               <Button type="primary" disabled={!drafts.length} onClick={persistDrafts}>保存到计划</Button>
             </Space>
           )}
         </Form>
         {drafts.length > 0 && (
-          <AppTable
-            style={{ marginTop: 16 }}
-            rowKey={(_, index) => String(index)}
-            pagination={false}
-            dataSource={drafts}
-            columns={[
-              { title: '序号', render: (_, __, index) => index + 1 },
-              { title: '工序', dataIndex: 'name' },
-              { title: '单价', render: () => '0.00 元' },
-              { title: '说明', dataIndex: 'description', render: (value) => value || '-' },
-            ]}
-          />
+          <>
+            {generationSourceLabel(generationSource) && (
+              <Alert
+                type="info"
+                showIcon
+                style={{ marginTop: 16 }}
+                title={`来源：${generationSourceLabel(generationSource)}`}
+              />
+            )}
+            <AppTable
+              style={{ marginTop: 16 }}
+              rowKey={(_, index) => String(index)}
+              pagination={false}
+              dataSource={drafts}
+              columns={[
+                { title: '序号', render: (_, __, index) => index + 1 },
+                { title: '工序', dataIndex: 'name' },
+                { title: '单价', render: () => '0.00 元' },
+                { title: '说明', dataIndex: 'description', render: (value) => value || '-' },
+              ]}
+            />
+          </>
         )}
       </Modal>
 

@@ -9,13 +9,15 @@ import { useFactoryStore } from '../../stores/factoryStore';
 
 const PieceWorkReview = () => {
   const factory = useFactoryStore((state) => state.currentFactory);
-  const { isFactoryAdmin, canWriteCore } = useAccess();
+  const { role, canWriteCore } = useAccess();
   const navigate = useNavigate();
   const [rows, setRows] = useState<PieceWorkVerificationItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [savingId, setSavingId] = useState<string>();
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
+  const isPlatformAdmin = role?.toUpperCase() === 'SUPER_ADMIN';
+  const canReview = canWriteCore || isPlatformAdmin || rows.length > 0;
 
   const load = useCallback(async () => {
     if (!factory?.id) return;
@@ -116,12 +118,12 @@ const PieceWorkReview = () => {
         style={{ marginBottom: 16 }}
         title="异常仅供组长或管理员辅助核对，由人工判断；不会自动扣工资，也不会拦截计件上报。"
       />
-      {!isFactoryAdmin && (
+      {!canWriteCore && !isPlatformAdmin && rows.length === 0 && !loading && (
         <Alert
           type="warning"
           showIcon
           style={{ marginBottom: 16 }}
-          title="当前核对列表接口未返回权限标识，无法确认当前账号是否为组长；为避免无权限提交，当前仅可查看，请联系管理员核对。"
+          title="当前没有待核对异常。列表为空时无法区分组长暂无异常和无核对权限账号；如需核对权限，请联系管理员确认。"
         />
       )}
       {error && <Alert title={error} type="error" showIcon style={{ marginBottom: 16 }} />}
@@ -142,7 +144,7 @@ const PieceWorkReview = () => {
           {
             title: '核对结果',
             key: 'review',
-            render: (_value, row) => row.status === 'PENDING' && isFactoryAdmin ? (
+            render: (_value, row) => row.status === 'PENDING' && canReview ? (
               <Space wrap>
                 <Button
                   size="small"
