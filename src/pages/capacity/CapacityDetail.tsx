@@ -15,6 +15,20 @@ import { StylePicker } from '../style/StyleCards';
 import ProcessEditor, { type ProcessInsertRequest } from './ProcessEditor';
 
 const REPLACE_CONFIRM_TEXT = '将替换全部现有工序，并且这些工序下已有计件会一并删除。';
+const GENERATION_TIMEOUT_MS = 180_000;
+const MAX_PROGRESS_RETRIES = 3;
+
+function delay(milliseconds: number): Promise<void> {
+  return new Promise((resolve) => window.setTimeout(resolve, milliseconds));
+}
+
+function processSaveError(err: unknown, fallback: string): string {
+  const backendMessage = readErrorMessage(err, fallback);
+  if (err instanceof ApiError && err.status === 409 && backendMessage.includes('生成预览已失效')) {
+    return '生成预览已失效，请重新生成';
+  }
+  return backendMessage;
+}
 
 function generationSourceLabel(source?: string): string {
   switch ((source || '').trim().toUpperCase()) {
@@ -55,7 +69,7 @@ const CapacityDetail = () => {
   const [generationId, setGenerationId] = useState<string | undefined>();
   const [generationSource, setGenerationSource] = useState('');
   const [generationProgress, setGenerationProgress] = useState<{
-    percent: number;
+    percent?: number;
     completedSections: number;
     totalSections: number;
     currentSection: string;
@@ -127,7 +141,6 @@ const CapacityDetail = () => {
     setGenerationSource('');
     setGenerationError('');
     setGenerationProgress({
-      percent: 0,
       completedSections: 0,
       totalSections: 5,
       currentSection: '',
@@ -135,8 +148,26 @@ const CapacityDetail = () => {
 
     try {
       const { jobId } = await processApi.createGenerationJob({ ...values, planId: id });
+      const deadline = Date.now() + GENERATION_TIMEOUT_MS;
+      let consecutiveFailures = 0;
       while (generationRun.current === run) {
-        const progress = await processApi.getGenerationProgress(jobId);
+        if (Date.now() >= deadline) {
+          throw new Error('工序生成超时，请重试');
+        }
+        let progress;
+        try {
+          progress = await processApi.getGenerationProgress(jobId);
+          consecutiveFailures = 0;
+        } catch (err) {
+          consecutiveFailures += 1;
+          if ((err instanceof ApiError && err.status && err.status < 500)
+            || consecutiveFailures > MAX_PROGRESS_RETRIES
+            || Date.now() >= deadline) {
+            throw err;
+          }
+          await delay(1000);
+          continue;
+        }
         if (generationRun.current !== run) return;
 
         if (progress.status === '失败') {
@@ -153,7 +184,9 @@ const CapacityDetail = () => {
             return;
           }
           setGenerationProgress({
-            percent: Math.min(100, Math.max(0, Number(progress.percent ?? 100))),
+            percent: Number.isFinite(Number(progress.percent))
+              ? Math.min(100, Math.max(0, Number(progress.percent)))
+              : 100,
             completedSections: progress.completedSections ?? progress.totalSections ?? 5,
             totalSections: progress.totalSections ?? 5,
             currentSection: progress.currentSection || '',
@@ -174,12 +207,17 @@ const CapacityDetail = () => {
           totalSections: progress.totalSections ?? 5,
           currentSection: progress.currentSection || '',
         });
-        await new Promise((resolve) => window.setTimeout(resolve, 1000));
+        await delay(1000);
       }
     } catch (err) {
       if (generationRun.current === run) {
         setGenerationProgress(null);
-        setGenerationError(readErrorMessage(err, '生成工序失败'));
+        const text = err instanceof Error && err.message === '工序生成超时，请重试'
+          ? err.message
+          : err instanceof ApiError && !err.status
+            ? '查询生成进度失败，请稍后重试'
+            : readErrorMessage(err, '生成工序失败');
+        setGenerationError(text);
       }
     } finally {
       if (generationRun.current === run) generationInProgress.current = false;
@@ -258,9 +296,7 @@ const CapacityDetail = () => {
       closeGenerate();
       await load();
     } catch (err) {
-      message.error(err instanceof ApiError && err.status === 409
-        ? '生成预览已失效，请重新生成'
-        : readErrorMessage(err, '保存工序失败'));
+      message.error(processSaveError(err, '保存工序失败'));
     }
   };
 
@@ -273,9 +309,7 @@ const CapacityDetail = () => {
       closeGenerate();
       await load();
     } catch (err) {
-      message.error(err instanceof ApiError && err.status === 409
-        ? '生成预览已失效，请重新生成'
-        : readErrorMessage(err, '重新生成工序失败'));
+      message.error(processSaveError(err, '重新生成工序失败'));
     }
   };
 

@@ -118,7 +118,7 @@ export const processApi = {
       input,
       { timeout: 5000 },
     );
-    if (!result.jobId) throw new Error('响应缺少 jobId');
+    if (!result.jobId) throw new Error('未能创建工序生成任务，请重试');
     return { jobId: result.jobId };
   },
 

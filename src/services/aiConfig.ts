@@ -1,4 +1,4 @@
-import { apiGet, apiPut } from './http';
+import { apiGetRaw, apiPutRaw } from './http';
 import { endpoints } from './endpoints';
 
 export interface AiConfig {
@@ -18,7 +18,8 @@ export interface UpdateAiConfigInput {
 
 export const aiConfigApi = {
   get: async (): Promise<AiConfig> => {
-    const result = await apiGet<AiConfig>(endpoints.aiConfig);
+    const response = await apiGetRaw<{ config?: Partial<AiConfig> }>(endpoints.aiConfig);
+    const result = response.config ?? {};
     return {
       hasApiKey: result.hasApiKey === true,
       apiKey: typeof result.apiKey === 'string' ? result.apiKey : '',
@@ -29,15 +30,13 @@ export const aiConfigApi = {
   },
 
   update: async (input: UpdateAiConfigInput) => {
-    const result = await apiPut<{ hasApiKey?: boolean; apiKey?: string }>(
+    const result = await apiPutRaw<{ message?: string }>(
       endpoints.aiConfig,
       input,
       { skipErrorToast: true },
     );
     return {
-      message: result.message,
-      hasApiKey: result.hasApiKey,
-      apiKey: typeof result.apiKey === 'string' ? result.apiKey : '',
+      message: typeof result.message === 'string' ? result.message : '',
     };
   },
 };

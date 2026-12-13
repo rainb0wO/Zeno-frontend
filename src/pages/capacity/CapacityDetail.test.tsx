@@ -236,6 +236,35 @@ describe('CapacityDetail processes', () => {
     errorToast.mockRestore();
   });
 
+  it('preserves a different backend 409 message instead of reporting an expired preview', async () => {
+    const user = userEvent.setup();
+    const errorToast = vi.spyOn(message, 'error').mockImplementation(() => ({}) as never);
+    listProcesses.mockResolvedValue([]);
+    getPlan.mockResolvedValue({
+      id: 'plan-1',
+      productName: '圆领T恤',
+      targetQty: 100,
+      startDate: '2026-12-01',
+      endDate: '2026-12-20',
+      status: 'IN_PROGRESS',
+      clothingType: 'T恤',
+      craftType: '平缝',
+      material: '棉',
+    });
+    vi.mocked(processApi.save).mockRejectedValue(
+      new ApiError('该计划已有工序，不能重新生成覆盖', 4090, 409),
+    );
+    renderDetail();
+
+    await user.click(await screen.findByRole('button', { name: '生成工序' }));
+    await user.click(screen.getByRole('button', { name: '生成预览' }));
+    await user.click(await screen.findByRole('button', { name: '保存到计划' }));
+
+    expect(errorToast).toHaveBeenCalledWith('该计划已有工序，不能重新生成覆盖');
+    expect(errorToast).not.toHaveBeenCalledWith('生成预览已失效，请重新生成');
+    errorToast.mockRestore();
+  });
+
   it('shows backend progress and blocks duplicate generation requests', async () => {
     const user = userEvent.setup();
     listProcesses.mockResolvedValue([]);
