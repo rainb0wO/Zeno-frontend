@@ -14,6 +14,78 @@
   overflow: hidden;
 }
 
+.main-sider .ant-layout-sider-children,
+.nav-drawer .ant-drawer-body {
+  display: flex;
+  flex-direction: column;
+}
+
+.version-entry {
+  margin-top: auto;
+  padding: 14px 20px;
+  border: 0;
+  background: transparent;
+  color: #999;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.version-entry:hover,
+.version-entry:focus-visible {
+  color: var(--brand-teal);
+}
+
+.main-sider.ant-layout-sider-collapsed .version-entry {
+  padding-inline: 4px;
+  text-align: center;
+}
+
+.changelog-modal .ant-modal-body {
+  max-height: 65vh;
+  overflow-y: auto;
+}
+
+.changelog-entry + .changelog-entry {
+  border-top: 1px solid rgba(17, 17, 17, 0.08);
+}
+
+.changelog-repository + .changelog-repository {
+  margin-top: 20px;
+  border-top: 1px solid rgba(17, 17, 17, 0.08);
+}
+
+.changelog-repository > h3 {
+  margin: 0 0 12px;
+  font-size: 17px;
+}
+
+.changelog-entry h4 {
+  margin: 16px 0 4px;
+  font-size: 15px;
+}
+
+.changelog-entry > p:last-child {
+  margin-bottom: 12px;
+  overflow-wrap: anywhere;
+}
+
+.changelog-loading {
+  display: block;
+  padding: 28px 0;
+  text-align: center;
+}
+
+.changelog-time {
+  margin: 0;
+  color: var(--brand-text-secondary);
+  font-size: 12px;
+}
+
+.changelog-entry ul {
+  padding-inline-start: 20px;
+}
+
 .logo-container {
   display: flex;
   align-items: center;

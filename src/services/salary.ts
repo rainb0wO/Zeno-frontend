@@ -1,32 +1,42 @@
-import { formatSalaryMonth, readPiecePay } from '../domain/salary';
-import { apiPost } from './http';
+import { formatSalaryMonth } from '../domain/salary';
+import { apiGet, apiPut } from './http';
 import { endpoints } from './endpoints';
 
-export interface SalaryCalculation {
+export interface SalaryReportRow {
   employeeId: string;
   employeeName: string;
-  month: string;
   quantity: number;
-  basicSalary: number;
   piecePay: number;
-  overtimePay: number;
-  bonus: number;
-  deduction: number;
+  performance: number;
+  attendanceBonus: number;
+  fine: number;
   totalSalary: number;
-  salaryRecordId: string;
+}
+
+export interface SalaryAdjustment {
+  employeeId: string;
+  month: string;
+  performance?: number;
+  attendanceBonus?: number;
+  fine?: number;
 }
 
 export const salaryApi = {
-  calculate: async (employeeId: string, month: string) => {
-    const result = await apiPost<{ salaryCalculation: SalaryCalculation }>(endpoints.salaryCalculate, {
-      employeeId,
-      month: formatSalaryMonth(month),
-    });
-    if (!result.salaryCalculation) throw new Error('响应缺少 salaryCalculation');
-    return {
-      message: result.message,
-      calculation: result.salaryCalculation,
-      piecePay: readPiecePay(result),
-    };
+  report: async (month: string, employeeId?: string) => {
+    const result = await apiGet<{ month: string; salaries: SalaryReportRow[] }>(
+      endpoints.salaryReport,
+      { month: formatSalaryMonth(month), employeeId },
+    );
+    if (!Array.isArray(result.salaries)) throw new Error('响应缺少 salaries');
+    return { month: result.month, salaries: result.salaries };
+  },
+
+  saveAdjustment: async (input: SalaryAdjustment) => {
+    const payload = { ...input, month: formatSalaryMonth(input.month) };
+    if (payload.fine !== undefined && (!Number.isFinite(payload.fine) || payload.fine < 0)) {
+      throw new Error('罚款不能为负数');
+    }
+    const result = await apiPut(endpoints.salaryAdjustments, payload);
+    return result.message;
   },
 };
