@@ -177,7 +177,12 @@ const SalaryPage = () => {
       title: '员工工资',
       dataIndex: 'totalSalary',
       align: 'right',
-      render: formatAmount,
+      render: (_value, row) => formatAmount(
+        row.piecePay
+          + (drafts[row.employeeId]?.performance ?? row.performance ?? 0)
+          + (drafts[row.employeeId]?.attendanceBonus ?? row.attendanceBonus ?? 0)
+          - (drafts[row.employeeId]?.fine ?? row.fine ?? 0),
+      ),
     },
     {
       title: '操作',
