@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Button, Card, Descriptions, Form, Input, InputNumber, Modal, Select, Space, message } from 'antd';
 import AppTable from '../../components/AppTable';
+import PlanFlags from '../../components/PlanFlags';
 import { useNavigate, useParams } from 'react-router-dom';
 import { readErrorMessage } from '../../domain/apiEnvelope';
 import { sortProcesses } from '../../domain/processOrder';
@@ -251,6 +252,7 @@ const CapacityDetail = () => {
           <Descriptions.Item label="目标产量">{plan.targetQty}</Descriptions.Item>
           <Descriptions.Item label="日期">{plan.startDate?.slice(0, 10)} 至 {plan.endDate?.slice(0, 10)}</Descriptions.Item>
           <Descriptions.Item label="状态">{planStatusLabel(plan.status)}</Descriptions.Item>
+          <Descriptions.Item label="标记"><PlanFlags dueSoon={plan.dueSoon} overproduced={plan.overproduced} /></Descriptions.Item>
           <Descriptions.Item label="款式">{[plan.clothingType, plan.craftType, plan.material].filter(Boolean).join(' / ') || '-'}</Descriptions.Item>
         </Descriptions>
       )}

@@ -48,7 +48,7 @@ describe('生产看板', () => {
         inProgressCount: 4,
         todayOutput: 30,
         completedQty: 180,
-        targetQty: 260,
+        inProgressTargetQty: 80,
         delayedCount: 1,
         dueSoonCount: 2,
       },
@@ -60,31 +60,33 @@ describe('生产看板', () => {
           completedQty: 120,
           todayOutput: 8,
           status: 'IN_PROGRESS',
+          overproduced: true,
           processes: [{ id: 's1', name: '裁剪', completedQty: 120, targetQty: 100 }],
         },
         { id: 'p2', name: '衬衫', targetQty: 80, completedQty: 20, todayOutput: 10, dueSoon: true },
         { id: 'p3', name: '外套', targetQty: 40, completedQty: 10, todayOutput: 6 },
-        { id: 'p4', name: '裤子', targetQty: 40, completedQty: 30, todayOutput: 6, status: 'DELAYED' },
+        { id: 'p4', name: '裤子', targetQty: 40, completedQty: 30, todayOutput: 6, status: 'DELAYED', overproduced: false },
       ],
     });
     renderBoard();
 
     expect(await screen.findByRole('heading', { name: '生产看板' })).toBeInTheDocument();
-    expect(screen.getByText('当前厂区：晴川制衣。完成量按累计完工对比目标产量，今日产量单独统计。')).toBeInTheDocument();
+    expect(screen.getByText('当前厂区：晴川制衣。在产目标为进行中和延期计划的未完成数量。')).toBeInTheDocument();
     expect(screen.queryByText('员工人数')).not.toBeInTheDocument();
     expect(screen.queryByText('本月工资合计')).not.toBeInTheDocument();
     expect(screen.queryByText('应出勤')).not.toBeInTheDocument();
     expect(screen.getAllByText('进行中').length).toBeGreaterThan(0);
     expect(screen.getAllByText('今日产量').length).toBeGreaterThan(0);
-    expect(screen.getByText('累计完成 / 在产目标')).toBeInTheDocument();
-    expect(screen.getByText('180 / 260')).toBeInTheDocument();
+    expect(screen.getByText('在产目标')).toBeInTheDocument();
+    expect(screen.getByText('180')).toBeInTheDocument();
+    expect(screen.getByText('80')).toBeInTheDocument();
     expect(screen.getAllByText('延期').length).toBeGreaterThan(0);
     expect(screen.getAllByText('即将到期').length).toBeGreaterThan(0);
 
     const stats = screen.getByRole('region', { name: '生产指标' });
     const cards = Array.from(stats.children).filter((node) => node.classList.contains('ant-card'));
     expect(cards).toHaveLength(4);
-    expect(within(stats).getByText('累计完成 / 在产目标')).toBeInTheDocument();
+    expect(within(stats).getByText('在产目标')).toBeInTheDocument();
     expect(within(stats).getByText('即将到期')).toBeInTheDocument();
     expect(dashboardCss).toContain('grid-template-columns: repeat(4, minmax(0, 1fr))');
     expect(dashboardCss).toContain('height: 100%');
@@ -112,7 +114,7 @@ describe('生产看板', () => {
         inProgressCount: null,
         todayOutput: null,
         completedQty: null,
-        targetQty: null,
+        inProgressTargetQty: null,
         delayedCount: null,
         dueSoonCount: null,
       },
@@ -126,7 +128,7 @@ describe('生产看板', () => {
     renderBoard();
     expect(await screen.findByText('累计完成量需看板接口返回')).toBeInTheDocument();
     expect(screen.getAllByText('累计完成：待更新')).toHaveLength(4);
-    expect(screen.getByText('未返回进行中总数，按已返回计划计数')).toBeInTheDocument();
+    expect(screen.getByText('未返回进行中总数，仅统计已返回状态')).toBeInTheDocument();
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
     expect(screen.queryByText('80%')).not.toBeInTheDocument();
   });
