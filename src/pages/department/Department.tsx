@@ -117,7 +117,7 @@ const DepartmentPage = () => {
 
   const openEdit = (node: OrgNode) => {
     setDraft({ mode: 'edit', node });
-    form.setFieldsValue({ name: node.name, leaderId: node.leaderId || undefined });
+    form.setFieldsValue({ name: node.name, leaderId: node.kind === 'group' ? node.leaderId || undefined : undefined });
   };
 
   const closeDraft = () => {
@@ -136,18 +136,24 @@ const DepartmentPage = () => {
       return;
     }
     const name = values.name.trim();
-    const leaderId = values.leaderId || null;
     const parentId = draft.mode === 'create-position'
       ? draft.parentId
       : draft.mode === 'edit'
         ? draft.node.parentId
         : null;
     const editing = draft.mode === 'edit';
+    const input = {
+      name,
+      parentId,
+      ...(draft.mode === 'create-group' || (editing && draft.node.kind === 'group')
+        ? { leaderId: values.leaderId || null }
+        : {}),
+    };
     setSaving(true);
     try {
       const text = editing
-        ? await departmentApi.update(draft.node.id, { name, parentId, leaderId })
-        : await departmentApi.create({ name, parentId, leaderId });
+        ? await departmentApi.update(draft.node.id, input)
+        : await departmentApi.create(input);
       const fallback = draft.mode === 'create-position' ? '岗位已创建' : editing ? '已保存' : '组已创建';
       message.success(toastText(text, fallback));
       const expandParent = draft.mode === 'create-position' ? draft.parentId : null;
@@ -320,15 +326,17 @@ const DepartmentPage = () => {
           >
             <Input placeholder={`请输入${kindLabel(draftKind)}名称`} />
           </Form.Item>
-          <Form.Item name="leaderId" label={leaderRole(draftKind)}>
-            <Select
-              allowClear
-              showSearch
-              optionFilterProp="label"
-              placeholder={employees.length ? `请选择${leaderRole(draftKind)}` : '暂无可选员工'}
-              options={leaderOptions}
-            />
-          </Form.Item>
+          {draftKind === 'group' && (
+            <Form.Item name="leaderId" label="组长">
+              <Select
+                allowClear
+                showSearch
+                optionFilterProp="label"
+                placeholder={employees.length ? '请选择组长' : '暂无可选员工'}
+                options={leaderOptions}
+              />
+            </Form.Item>
+          )}
         </Form>
       </Modal>
     </div>
