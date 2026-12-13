@@ -36,6 +36,60 @@ describe('processApi unitPrice', () => {
     ]);
   });
 
+  it('generates for a plan and sends the generation id when saving or replacing', async () => {
+    vi.mocked(apiPost)
+      .mockResolvedValueOnce({
+        code: 0,
+        message: '已生成',
+        processes: [{ name: '裁剪' }],
+        matched: false,
+        source: 'GENERATED',
+        generationId: 'gen-1',
+      })
+      .mockResolvedValueOnce({
+        code: 0,
+        message: '工序已保存',
+        count: 1,
+        processes: [{ id: 'p1', name: '裁剪', sortOrder: 0, unitPrice: 0 }],
+      })
+      .mockResolvedValueOnce({
+        code: 0,
+        message: '工序已替换',
+        count: 1,
+        processes: [{ id: 'p1', name: '裁剪', sortOrder: 0, unitPrice: 0 }],
+      });
+
+    const generated = await processApi.generate({
+      planId: 'plan-1',
+      clothingType: 'T恤',
+      craftType: '平缝',
+      material: '棉',
+    });
+
+    expect(apiPost).toHaveBeenNthCalledWith(1, endpoints.generateProcesses, {
+      planId: 'plan-1',
+      clothingType: 'T恤',
+      craftType: '平缝',
+      material: '棉',
+    });
+    expect(generated.source).toBe('GENERATED');
+    expect(generated.generationId).toBe('gen-1');
+
+    await processApi.save('plan-1', generated.processes, generated.generationId);
+    expect(apiPost).toHaveBeenNthCalledWith(2, endpoints.processes, {
+      planId: 'plan-1',
+      processes: [{ name: '裁剪' }],
+      generationId: 'gen-1',
+    });
+
+    await processApi.replace('plan-1', { processes: generated.processes }, generated.generationId);
+    expect(apiPost).toHaveBeenNthCalledWith(3, endpoints.replaceProcesses, {
+      planId: 'plan-1',
+      processes: [{ name: '裁剪' }],
+      generationId: 'gen-1',
+    });
+  });
+
   it('sends the entered price on insert and omits it when the user left it blank', async () => {
     vi.mocked(apiPost).mockResolvedValue({
       code: 0,

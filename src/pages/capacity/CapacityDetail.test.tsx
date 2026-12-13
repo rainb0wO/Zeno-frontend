@@ -130,8 +130,9 @@ describe('CapacityDetail processes', () => {
     vi.mocked(processApi.generate).mockResolvedValue({
       processes: [{ name: '预缩处理', description: '防止成衣后缩水' }],
       matched: true,
-      source: 'template',
+      source: 'TEMPLATE',
       message: 'ok',
+      generationId: 'gen-1',
     });
     vi.mocked(processApi.replace).mockResolvedValue({
       message: '已重新生成工序',
@@ -157,6 +158,13 @@ describe('CapacityDetail processes', () => {
     expect(preview).not.toHaveTextContent('不能整表覆盖');
     await user.click(screen.getByRole('button', { name: '生成预览' }));
     expect(await screen.findByText('预缩处理')).toBeInTheDocument();
+    expect(screen.getByText('来源：已保存模板')).toBeInTheDocument();
+    expect(processApi.generate).toHaveBeenCalledWith({
+      clothingType: 'T恤',
+      craftType: '平缝',
+      material: '棉',
+      planId: 'plan-1',
+    });
     const saveDraft = screen.getByRole('button', { name: '保存到计划' });
     expect(saveDraft).toBeEnabled();
     await user.click(saveDraft);
@@ -174,11 +182,47 @@ describe('CapacityDetail processes', () => {
     expect(processApi.replace).toHaveBeenCalledTimes(1);
     expect(processApi.replace).toHaveBeenCalledWith('plan-1', {
       processes: [{ name: '预缩处理', description: '防止成衣后缩水' }],
-    });
+    }, 'gen-1');
     expect(processApi.save).not.toHaveBeenCalled();
     expect(successToast).toHaveBeenCalledWith('已重新生成工序');
     expect(screen.queryByRole('dialog', { name: '生成并保存工序' })).not.toBeInTheDocument();
     successToast.mockRestore();
+  });
+
+  it('shows the exact Chinese prompt when a generated preview expires', async () => {
+    const user = userEvent.setup();
+    const errorToast = vi.spyOn(message, 'error').mockImplementation(() => ({}) as never);
+    getPlan.mockResolvedValue({
+      id: 'plan-1',
+      productName: '圆领T恤',
+      targetQty: 100,
+      startDate: '2026-12-01',
+      endDate: '2026-12-20',
+      status: 'IN_PROGRESS',
+      clothingType: 'T恤',
+      craftType: '平缝',
+      material: '棉',
+    });
+    listProcesses.mockResolvedValue([]);
+    vi.mocked(processApi.generate).mockResolvedValue({
+      processes: [{ name: '裁剪' }],
+      matched: false,
+      source: 'GENERATED',
+      message: '已生成',
+      generationId: 'expired-gen',
+    });
+    vi.mocked(processApi.save).mockRejectedValue(
+      new ApiError('生成预览已失效，请重新生成', 4090, 409),
+    );
+    renderDetail();
+
+    await user.click(await screen.findByRole('button', { name: '生成工序' }));
+    await user.click(screen.getByRole('button', { name: '生成预览' }));
+    expect(await screen.findByText('来源：智能体生成')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '保存到计划' }));
+
+    expect(errorToast).toHaveBeenCalledWith('生成预览已失效，请重新生成');
+    errorToast.mockRestore();
   });
 
   it('shows the backend price error when saving a rejected unitPrice', async () => {
@@ -218,8 +262,9 @@ describe('CapacityDetail processes', () => {
     vi.mocked(processApi.generate).mockResolvedValue({
       processes: [{ name: '预缩处理', description: '防止成衣后缩水' }],
       matched: true,
-      source: 'template',
+      source: 'FALLBACK',
       message: 'ok',
+      generationId: 'gen-2',
     });
     vi.mocked(processApi.save).mockResolvedValue({
       message: '工序已保存',
@@ -238,10 +283,11 @@ describe('CapacityDetail processes', () => {
     expect(await screen.findByRole('dialog', { name: '生成并保存工序' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '生成预览' }));
     expect(await screen.findByText('预缩处理')).toBeInTheDocument();
+    expect(screen.getByText('来源：固定清单')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '保存到计划' }));
     expect(processApi.save).toHaveBeenCalledWith('plan-1', [
       { name: '预缩处理', description: '防止成衣后缩水' },
-    ]);
+    ], 'gen-2');
     expect(processApi.replace).not.toHaveBeenCalled();
     expect(screen.queryByText(REPLACE_CONFIRM_TEXT)).not.toBeInTheDocument();
   });

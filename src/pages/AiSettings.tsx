@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Alert, Button, Card, Form, Input, Space, Typography, message } from 'antd';
 import { readErrorMessage } from '../domain/apiEnvelope';
 import { aiConfigApi, type AiConfig } from '../services/aiConfig';
@@ -18,7 +18,7 @@ const AiSettings = () => {
   const [error, setError] = useState('');
   const [form] = Form.useForm<{ apiKey?: string }>();
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
@@ -30,11 +30,11 @@ const AiSettings = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [form]);
 
   useEffect(() => {
     void load();
-  }, []);
+  }, [load]);
 
   const save = async (apiKey?: string) => {
     const values = await form.validateFields();
