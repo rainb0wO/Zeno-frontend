@@ -153,7 +153,17 @@ const PieceWorkReview = () => {
           { title: '员工', render: (_value, row) => entityLabel(row.details.employeeName || row.details.employee) || '—' },
           { title: '生产计划', render: (_value, row) => entityLabel(row.details.planName || row.details.plan) || '—' },
           { title: '工序', render: (_value, row) => entityLabel(row.details.processName || row.details.process) || '—' },
-          { title: '数量', render: (_value, row) => (row.type === 'HISTORICAL_CHANGE' ? row.details.current : row.details.quantity) ?? '—', align: 'right' },
+          {
+            title: '数量',
+            render: (_value, row) => {
+              const current = row.details.current;
+              const quantity = typeof current === 'object' && current !== null
+                ? current.quantity
+                : current;
+              return (row.type === 'HISTORICAL_CHANGE' ? quantity : row.details.quantity) ?? '—';
+            },
+            align: 'right',
+          },
           { title: '原因', render: (_value, row) => row.details.reason || '—' },
           {
             title: '核对结果',

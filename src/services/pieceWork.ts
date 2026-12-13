@@ -62,7 +62,7 @@ export interface PieceWorkVerificationDetails {
   processId?: string;
   processName?: string;
   date?: string;
-  current?: number;
+  current?: number | { quantity?: number; date?: string };
   quantity?: number;
   reason?: string;
 }

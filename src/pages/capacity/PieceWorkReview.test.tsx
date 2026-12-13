@@ -219,7 +219,11 @@ describe('PieceWorkReview', () => {
   it('shows the current historical quantity and does not guess which record was changed', async () => {
     const user = userEvent.setup();
     listAnomalies.mockResolvedValue({
-      items: [{ ...anomaly, type: 'HISTORICAL_CHANGE', details: { ...anomaly.details, quantity: undefined, current: 0 } }],
+      items: [{
+        ...anomaly,
+        type: 'HISTORICAL_CHANGE',
+        details: { ...anomaly.details, quantity: undefined, current: { quantity: 0, date: '2026-12-01' } },
+      }],
     });
     renderReview();
     expect(await screen.findByText('改历史')).toBeInTheDocument();
