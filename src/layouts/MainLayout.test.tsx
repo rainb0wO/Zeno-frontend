@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App as AntdApp, ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
@@ -117,6 +117,31 @@ describe('MainLayout 侧栏', () => {
 
     await user.click(await screen.findByRole('button', { name: '收起侧栏' }));
     expect(document.querySelector('.main-sider .brand-mark')).toHaveAttribute('src', '/brand/icon/icon.png');
+  });
+
+  it('桌面侧栏可打开更新记录', async () => {
+    const user = userEvent.setup();
+    renderAt('/dashboard');
+
+    const entry = await screen.findByRole('button', { name: '版本 1.0.0' });
+    expect(document.querySelector('.main-sider')).toContainElement(entry);
+    await user.click(entry);
+
+    const dialog = (await screen.findByText('更新记录')).closest('[role="dialog"]') as HTMLElement;
+    expect(within(dialog).getByText('版本 1.0.0')).toBeInTheDocument();
+    expect(within(dialog).getByText('更新时间：2026-12-13 21:50（上海时间）')).toBeInTheDocument();
+    expect(within(dialog).getByText('工资查询与计件明细')).toBeInTheDocument();
+
+    expect(within(dialog).getByRole('button', { name: '关闭更新记录' })).toBeInTheDocument();
+  });
+
+  it('收起侧栏后仍可打开更新记录', async () => {
+    const user = userEvent.setup();
+    renderAt('/dashboard');
+
+    await user.click(screen.getByRole('button', { name: '收起侧栏' }));
+    await user.click(screen.getByRole('button', { name: '版本 1.0.0' }));
+    expect(await screen.findByText('更新记录')).toBeInTheDocument();
   });
 
   it('侧栏是浅色底，文字用深色，选中是淡青绿而不是整块品牌色', () => {
@@ -275,5 +300,21 @@ describe('MainLayout 手机抽屉', () => {
     expect(document.querySelector('.mobile-nav')).toHaveClass('ant-menu-light');
     expect(document.querySelector('.mobile-nav')).not.toHaveClass('ant-menu-dark');
     expect(document.querySelector('.nav-drawer .brand-lockup img')).toHaveAttribute('src', '/brand/lockup-light/lockup.png');
+  });
+
+  it('手机菜单底部的版本入口可打开更新记录', async () => {
+    const user = userEvent.setup();
+    renderAt('/salary');
+
+    await user.click(screen.getByRole('button', { name: '打开菜单' }));
+    const entry = await screen.findByRole('button', { name: '版本 1.0.0' });
+    expect(document.querySelector('.nav-drawer')).toContainElement(entry);
+    await user.click(entry);
+
+    const dialog = (await screen.findByText('更新记录')).closest('[role="dialog"]') as HTMLElement;
+    expect(within(dialog).getByText('版本 1.0.0')).toBeInTheDocument();
+    expect(within(dialog).getByText('更新时间：2026-12-13 21:50（上海时间）')).toBeInTheDocument();
+    expect(within(dialog).getByText('工资查询与计件明细')).toBeInTheDocument();
+    expect(dialog.closest('.ant-modal-wrap')).toHaveStyle({ zIndex: '1100' });
   });
 });

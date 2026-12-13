@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Button, ConfigProvider, Drawer, Dropdown, Grid, Layout, Menu, Select, Space, Typography, message } from 'antd';
+import { Button, ConfigProvider, Drawer, Dropdown, Grid, Layout, Menu, Modal, Select, Space, Typography, message } from 'antd';
 import {
   ApartmentOutlined,
   BuildOutlined,
@@ -20,6 +20,7 @@ import { useFactoryStore } from '../stores/factoryStore';
 import { useUserStore } from '../stores/userStore';
 import { BrandLockup, BrandMark } from '../components/BrandLockup';
 import { brand, navTone } from '../theme';
+import { changelog } from '../data/changelog';
 import './MainLayout.css';
 
 const { Header, Sider, Content } = Layout;
@@ -54,6 +55,7 @@ const MainLayout = () => {
   const location = useLocation();
   const [collapsed, setCollapsed] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [changelogOpen, setChangelogOpen] = useState(false);
   const { user, clearAuth } = useUserStore();
   const { factories, currentFactory, setFactories, setCurrentFactory } = useFactoryStore();
 
@@ -110,6 +112,12 @@ const MainLayout = () => {
     />
   );
 
+  const versionEntry = (
+    <button className="version-entry" type="button" onClick={() => setChangelogOpen(true)}>
+      版本 {changelog[0].version}
+    </button>
+  );
+
   return (
     <Layout className="main-layout">
       {screens.lg && (
@@ -118,6 +126,7 @@ const MainLayout = () => {
             {collapsed ? <BrandMark variant="light" /> : <BrandLockup variant="light" />}
           </div>
           <Menu theme="light" mode="inline" selectedKeys={selected ? [selected] : []} items={menuItems} onClick={onMenuClick} className="main-menu" />
+          {versionEntry}
         </Sider>
       )}
       {!screens.lg && (
@@ -148,8 +157,27 @@ const MainLayout = () => {
           }}
         >
           {menu}
+          {versionEntry}
         </Drawer>
       )}
+      <Modal
+        title="更新记录"
+        open={changelogOpen}
+        onCancel={() => setChangelogOpen(false)}
+        footer={null}
+        width={520}
+        zIndex={1100}
+        className="changelog-modal"
+        closable={{ 'aria-label': '关闭更新记录' }}
+      >
+        {changelog.map((entry) => (
+          <section className="changelog-entry" key={entry.version}>
+            <h3>版本 {entry.version}</h3>
+            <p className="changelog-time">更新时间：{entry.updatedAt}（上海时间）</p>
+            <ul>{entry.changes.map((change) => <li key={change}>{change}</li>)}</ul>
+          </section>
+        ))}
+      </Modal>
       <Layout className="main-content-wrapper">
         <Header className="main-header">
           <Button
