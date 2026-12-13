@@ -23,6 +23,7 @@ import WeChatCallback from './pages/WeChatCallback';
 import WeChatBind from './pages/WeChatBind';
 import JoinFactory from './pages/JoinFactory';
 import PersonalSettings from './pages/PersonalSettings';
+import AiSettings from './pages/AiSettings';
 
 function App() {
   return (
@@ -50,6 +51,10 @@ function App() {
               <Route path="capacity/:id" element={<CapacityDetail />} />
               <Route path="salary" element={<Salary />} />
               <Route path="personal-settings" element={<PersonalSettings />} />
+              <Route
+                path="ai-settings"
+                element={<ProtectedRoute requiredRole="SUPER_ADMIN"><AiSettings /></ProtectedRoute>}
+              />
             </Route>
             <Route path="*" element={<Navigate to="/login" replace />} />
           </Routes>

@@ -96,6 +96,19 @@ export function apiDelete<T extends object>(url: string, options?: RequestOption
   return send<T>({ ...options, url, method: 'DELETE' });
 }
 
+async function sendRaw<T>(options: RequestOptions): Promise<T> {
+  const response = await client.request<T>(options);
+  return response.data;
+}
+
+export function apiGetRaw<T>(url: string, params?: object, options?: RequestOptions) {
+  return sendRaw<T>({ ...options, url, method: 'GET', params });
+}
+
+export function apiPutRaw<T>(url: string, data?: unknown, options?: RequestOptions) {
+  return sendRaw<T>({ ...options, url, method: 'PUT', data });
+}
+
 function dropJsonContentType(headers: AxiosHeaders) {
   headers.delete('Content-Type');
   return headers;
