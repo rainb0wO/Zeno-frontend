@@ -1,4 +1,4 @@
-import { canDeleteEmployee, canWriteCore, canWriteDepartment, canWriteEmployee, isFactoryAdmin } from '../domain/roles';
+import { canDeleteEmployee, canWriteCore, canWriteDepartment, canWriteEmployee, isFactoryAdmin, isPlatformAdmin } from '../domain/roles';
 import { useUserStore } from '../stores/userStore';
 
 export function useAccess() {
@@ -6,6 +6,7 @@ export function useAccess() {
   return {
     role,
     isFactoryAdmin: isFactoryAdmin(role),
+    isPlatformAdmin: isPlatformAdmin(role),
     canWriteCore: canWriteCore(role),
     canWriteDepartment: canWriteDepartment(role),
     canWriteEmployee: canWriteEmployee(role),

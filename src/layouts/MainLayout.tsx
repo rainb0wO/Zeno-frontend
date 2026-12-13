@@ -12,6 +12,7 @@ import {
   BarChartOutlined,
   FundOutlined,
   SkinOutlined,
+  SettingOutlined,
 } from '@ant-design/icons';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { authApi } from '../services/auth';
@@ -56,6 +57,7 @@ const MainLayout = () => {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const { user, clearAuth } = useUserStore();
   const { factories, currentFactory, setFactories, setCurrentFactory } = useFactoryStore();
+  const isPlatformAdmin = (user?.role || '').toUpperCase() === 'SUPER_ADMIN';
 
   useEffect(() => {
     let alive = true;
@@ -176,11 +178,15 @@ const MainLayout = () => {
                 menu={{
                   items: [
                     { key: 'settings', label: '个人设置', icon: <UserOutlined /> },
+                    ...(isPlatformAdmin
+                      ? [{ key: 'ai-settings', label: '智能体密钥设置', icon: <SettingOutlined /> }]
+                      : []),
                     { key: 'logout', label: '退出登录', icon: <LogoutOutlined />, danger: true },
                   ],
                   onClick: ({ key }) => {
                     if (key === 'logout') logout();
                     if (key === 'settings') navigate('/personal-settings');
+                    if (key === 'ai-settings') navigate('/ai-settings');
                   },
                 }}
               >

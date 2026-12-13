@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Alert, Button, Card, Descriptions, Form, Input, InputNumber, Modal, Select, Space, message } from 'antd';
 import AppTable from '../../components/AppTable';
 import { useNavigate, useParams } from 'react-router-dom';
-import { readErrorMessage } from '../../domain/apiEnvelope';
+import { ApiError, readErrorMessage } from '../../domain/apiEnvelope';
 import { sortProcesses } from '../../domain/processOrder';
 import { useAccess } from '../../hooks/useAccess';
 import { capacityApi, planStatusLabel, type ProductionPlan } from '../../services/capacity';
@@ -15,6 +15,19 @@ import { StylePicker } from '../style/StyleCards';
 import ProcessEditor, { type ProcessInsertRequest } from './ProcessEditor';
 
 const REPLACE_CONFIRM_TEXT = '将替换全部现有工序，并且这些工序下已有计件会一并删除。';
+
+function generationSourceLabel(source?: string): string {
+  switch ((source || '').trim().toUpperCase()) {
+    case 'GENERATED':
+      return '智能体生成';
+    case 'TEMPLATE':
+      return '已保存模板';
+    case 'FALLBACK':
+      return '固定清单';
+    default:
+      return '';
+  }
+}
 
 const CapacityDetail = () => {
   const { id } = useParams();
@@ -39,6 +52,8 @@ const CapacityDetail = () => {
   const [selectedStyleId, setSelectedStyleId] = useState<string | null>(null);
   const [styleError, setStyleError] = useState('');
   const [styleSaving, setStyleSaving] = useState(false);
+  const [generationId, setGenerationId] = useState<string | undefined>();
+  const [generationSource, setGenerationSource] = useState('');
 
   const factoryId = factory?.id;
   const orderedProcesses = sortProcesses(processes);
@@ -75,6 +90,8 @@ const CapacityDetail = () => {
       material: plan?.material || '',
     });
     setDrafts([]);
+    setGenerationId(undefined);
+    setGenerationSource('');
     setReplaceConfirmOpen(false);
     setGenerateOpen(true);
   };
@@ -82,12 +99,14 @@ const CapacityDetail = () => {
   const generate = async () => {
     const values = await generateForm.validateFields();
     try {
-      const generated = await processApi.generate(values);
+      const generated = await processApi.generate({ ...values, planId: id });
       if (!generated.processes.length) {
         message.warning('没有生成工序');
         return;
       }
       setDrafts(generated.processes);
+      setGenerationId(generated.generationId);
+      setGenerationSource(generated.source);
       message.success(generated.matched ? '已匹配工序模板，确认后保存' : `已生成 ${generated.processes.length} 道工序，确认后保存`);
     } catch (err) {
       message.error(readErrorMessage(err, '生成工序失败'));
@@ -157,26 +176,30 @@ const CapacityDetail = () => {
   const saveFirstDraft = async () => {
     if (!id || !drafts.length) return;
     try {
-      const saved = await processApi.save(id, drafts);
+      const saved = await processApi.save(id, drafts, generationId);
       message.success(saved.message);
       setDrafts([]);
       closeGenerate();
       await load();
     } catch (err) {
-      message.error(readErrorMessage(err, '保存工序失败'));
+      message.error(err instanceof ApiError && err.status === 409
+        ? '生成预览已失效，请重新生成'
+        : readErrorMessage(err, '保存工序失败'));
     }
   };
 
   const confirmReplace = async () => {
     if (!id || !drafts.length) return;
     try {
-      await processApi.replace(id, { processes: drafts });
+      await processApi.replace(id, { processes: drafts }, generationId);
       message.success('已重新生成工序');
       setDrafts([]);
       closeGenerate();
       await load();
     } catch (err) {
-      message.error(readErrorMessage(err, '重新生成工序失败'));
+      message.error(err instanceof ApiError && err.status === 409
+        ? '生成预览已失效，请重新生成'
+        : readErrorMessage(err, '重新生成工序失败'));
     }
   };
 
@@ -340,18 +363,28 @@ const CapacityDetail = () => {
           )}
         </Form>
         {drafts.length > 0 && (
-          <AppTable
-            style={{ marginTop: 16 }}
-            rowKey={(_, index) => String(index)}
-            pagination={false}
-            dataSource={drafts}
-            columns={[
-              { title: '序号', render: (_, __, index) => index + 1 },
-              { title: '工序', dataIndex: 'name' },
-              { title: '单价', render: () => '0.00 元' },
-              { title: '说明', dataIndex: 'description', render: (value) => value || '-' },
-            ]}
-          />
+          <>
+            {generationSourceLabel(generationSource) && (
+              <Alert
+                type="info"
+                showIcon
+                style={{ marginTop: 16 }}
+                title={`来源：${generationSourceLabel(generationSource)}`}
+              />
+            )}
+            <AppTable
+              style={{ marginTop: 16 }}
+              rowKey={(_, index) => String(index)}
+              pagination={false}
+              dataSource={drafts}
+              columns={[
+                { title: '序号', render: (_, __, index) => index + 1 },
+                { title: '工序', dataIndex: 'name' },
+                { title: '单价', render: () => '0.00 元' },
+                { title: '说明', dataIndex: 'description', render: (value) => value || '-' },
+              ]}
+            />
+          </>
         )}
       </Modal>
 

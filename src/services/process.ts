@@ -21,6 +21,7 @@ export interface GenerateProcessInput {
   clothingType: string;
   craftType: string;
   material: string;
+  planId?: string;
 }
 
 export interface GeneratedProcesses {
@@ -28,6 +29,7 @@ export interface GeneratedProcesses {
   matched: boolean;
   source: string;
   message: string;
+  generationId?: string;
 }
 
 export interface ProcessInsertInput {
@@ -102,7 +104,7 @@ export const processApi = {
   },
 
   generate: async (input: GenerateProcessInput): Promise<GeneratedProcesses> => {
-    const result = await apiPost<{ processes: ProcessStep[]; matched: boolean; source: string }>(
+    const result = await apiPost<{ processes: ProcessStep[]; matched: boolean; source: string; generationId?: string }>(
       endpoints.generateProcesses,
       input,
     );
@@ -111,13 +113,15 @@ export const processApi = {
       processes: requireList<ProcessStep>(result, 'processes'),
       matched: result.matched === true,
       source: result.source,
+      generationId: result.generationId,
     };
   },
 
-  save: async (planId: string, processes: ProcessStep[]) => {
+  save: async (planId: string, processes: ProcessStep[], generationId?: string) => {
     const result = await apiPost<{ count: number; processes: ProcessRecord[] }>(endpoints.processes, {
       planId,
       processes: processes.map(writeStep),
+      ...(generationId ? { generationId } : {}),
     });
     return {
       message: result.message,
@@ -126,10 +130,11 @@ export const processApi = {
     };
   },
 
-  replace: async (planId: string, input: ProcessReplaceInput) => {
+  replace: async (planId: string, input: ProcessReplaceInput, generationId?: string) => {
+    const body = replaceRequestBody(planId, input);
     const result = await apiPost<{ count: number; processes: ProcessRecord[] }>(
       endpoints.replaceProcesses,
-      replaceRequestBody(planId, input),
+      generationId ? { ...body, generationId } : body,
     );
     return {
       message: result.message,

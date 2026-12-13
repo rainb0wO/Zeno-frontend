@@ -11,6 +11,7 @@ export const endpoints = {
   wechatSettings: '/settings/wechat',
   wechatUnbindMp: '/settings/wechat/mp',
   wechatUnbindOpen: '/settings/wechat/open',
+  aiConfig: '/ai/config',
   factories: '/factories',
   factory: (id: string) => `/factories/${id}`,
   rotateGroupToken: (id: string) => `/factories/${id}/group-entry-token`,
