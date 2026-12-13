@@ -89,26 +89,17 @@ const CapacityDetail = () => {
     if (loading || !location.search) return;
     const params = new URLSearchParams(location.search);
     const pieceWorkId = params.get('editPieceWorkId');
-    const newPieceWork = params.get('newPieceWork');
-    if (!pieceWorkId && newPieceWork !== '1') return;
+    if (!pieceWorkId) return;
 
-    if (pieceWorkId) {
+    if (!canWriteCore) {
+      message.info('当前账号没有修改计件权限，请由有权限的管理员或经理修改。');
+    } else {
       const piece = pieceWorks.find((item) => item.id === pieceWorkId);
       if (piece) openPieceEditor(piece);
       else message.error('计件记录不存在，无法修改');
-    } else {
-      const quantity = Number(params.get('quantity'));
-      setEditingPiece(null);
-      pieceForm.resetFields();
-      pieceForm.setFieldsValue({
-        employeeId: params.get('employeeId') || undefined,
-        processId: params.get('processId') || undefined,
-        quantity: Number.isFinite(quantity) && quantity > 0 ? quantity : undefined,
-      });
-      setPieceOpen(true);
     }
     navigate(location.pathname, { replace: true });
-  }, [loading, location.pathname, location.search, navigate, openPieceEditor, pieceForm, pieceWorks]);
+  }, [canWriteCore, loading, location.pathname, location.search, navigate, openPieceEditor, pieceForm, pieceWorks]);
 
   const openGenerate = () => {
     generateForm.setFieldsValue({

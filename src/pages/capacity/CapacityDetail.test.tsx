@@ -238,23 +238,6 @@ describe('CapacityDetail processes', () => {
     });
   });
 
-  it('prefills a new piecework report for an unreported anomaly', async () => {
-    listProcesses.mockResolvedValue([
-      { id: 'process-1', name: '缝制', sortOrder: 0, unitPrice: 1.5 },
-    ]);
-    listEmployees.mockResolvedValue({
-      employees: [{ id: 'employee-1', name: '张三' }],
-      total: 1,
-      page: 1,
-      pageSize: 20,
-    });
-
-    renderDetail('/capacity/plan-1?newPieceWork=1&employeeId=employee-1&processId=process-1&quantity=12');
-    const dialog = await screen.findByRole('dialog', { name: '登记计件' });
-    expect(dialog).toBeInTheDocument();
-    expect(screen.getByLabelText('数量')).toHaveValue('12');
-  });
-
   it('keeps generate and style write for the first draft when the plan has no processes', async () => {
     const user = userEvent.setup();
     getPlan.mockResolvedValue({

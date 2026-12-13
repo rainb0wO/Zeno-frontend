@@ -17,7 +17,6 @@ import {
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { authApi } from '../services/auth';
 import { factoryApi } from '../services/factory';
-import { pieceWorkApi } from '../services/pieceWork';
 import { useFactoryStore } from '../stores/factoryStore';
 import { useUserStore } from '../stores/userStore';
 import { BrandLockup, BrandMark } from '../components/BrandLockup';
@@ -66,19 +65,6 @@ const MainLayout = () => {
   const { user, clearAuth } = useUserStore();
   const role = useUserStore((state) => state.role);
   const { factories, currentFactory, setFactories, setCurrentFactory } = useFactoryStore();
-  const [verifiedReviewAccess, setVerifiedReviewAccess] = useState<string | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    if (isFactoryAdmin(role) || !currentFactory?.id) return () => { active = false; };
-    const accessKey = `${user?.id ?? ''}:${currentFactory.id}:${role ?? ''}`;
-    pieceWorkApi.listVerification(true)
-      .then(() => {
-        if (active) setVerifiedReviewAccess(accessKey);
-      })
-      .catch(() => undefined);
-    return () => { active = false; };
-  }, [currentFactory?.id, role, user?.id]);
 
   useEffect(() => {
     let alive = true;
@@ -143,8 +129,7 @@ const MainLayout = () => {
   };
 
   const selected = menuItems.find((item) => location.pathname === item.key || location.pathname.startsWith(`${item.key}/`))?.key;
-  const reviewAccessKey = `${user?.id ?? ''}:${currentFactory?.id ?? ''}:${role ?? ''}`;
-  const visibleMenuItems = isFactoryAdmin(role) || verifiedReviewAccess === reviewAccessKey
+  const visibleMenuItems = isFactoryAdmin(role)
     ? menuItems
     : menuItems.filter((item) => item.key !== '/piece-work-review');
 

@@ -3,16 +3,13 @@ import { Alert, Button, Empty, Space, message } from 'antd';
 import { useNavigate } from 'react-router-dom';
 import AppTable from '../../components/AppTable';
 import { readErrorMessage } from '../../domain/apiEnvelope';
-import {
-  pieceWorkAnomalyTypeLabel,
-  pieceWorkApi,
-  type PieceWorkVerificationItem,
-  type PieceWorkReviewResult,
-} from '../../services/pieceWork';
+import { useAccess } from '../../hooks/useAccess';
+import { pieceWorkAnomalyTypeLabel, pieceWorkApi, type PieceWorkVerificationItem, type PieceWorkReviewResult } from '../../services/pieceWork';
 import { useFactoryStore } from '../../stores/factoryStore';
 
 const PieceWorkReview = () => {
   const factory = useFactoryStore((state) => state.currentFactory);
+  const { isFactoryAdmin, canWriteCore } = useAccess();
   const navigate = useNavigate();
   const [rows, setRows] = useState<PieceWorkVerificationItem[]>([]);
   const [loading, setLoading] = useState(false);
@@ -41,36 +38,68 @@ const PieceWorkReview = () => {
 
   const review = async (row: PieceWorkVerificationItem, result: PieceWorkReviewResult) => {
     setSavingId(row.fingerprint);
+    let responseMessage: string;
     try {
-      const responseMessage = await pieceWorkApi.reviewVerification(row.fingerprint, result);
-      const status = result === '属实' ? 'CONFIRMED' : 'NEEDS_CORRECTION';
-      setRows((current) => current.map((item) => item.fingerprint === row.fingerprint
-        ? { ...item, status, result }
-        : item));
-      message.success(responseMessage || `已核对为${result}`);
-      if (result === '需更正') {
-        const details = row.details;
-        const pieceWorkId = details.pieceWorkId;
-        const planId = details.planId || entityId(details.plan);
-        if (!planId) {
-          message.error('核对结果已保存，但异常记录缺少计划编号，无法打开修改计件');
-          return;
-        }
-        const params = pieceWorkId
-          ? new URLSearchParams({ editPieceWorkId: pieceWorkId })
-          : new URLSearchParams({
-            newPieceWork: '1',
-            employeeId: details.employeeId || entityId(details.employee) || '',
-            processId: details.processId || entityId(details.process) || '',
-            quantity: details.quantity == null ? '' : String(details.quantity),
-          });
-        navigate(`/capacity/${encodeURIComponent(planId)}?${params.toString()}`);
-      }
+      responseMessage = await pieceWorkApi.reviewVerification(row.fingerprint, result);
     } catch (err) {
       message.error(readErrorMessage(err, '核对结果保存失败'));
-    } finally {
       setSavingId(undefined);
+      return;
     }
+
+    const status = result === '属实' ? 'CONFIRMED' : 'NEEDS_CORRECTION';
+    setRows((current) => current.map((item) => item.fingerprint === row.fingerprint
+      ? { ...item, status, result }
+      : item));
+    message.success(responseMessage || `已核对为${result}`);
+
+    if (result === '需更正') {
+      if (!canWriteCore) {
+        message.info('核对结果已保存。当前账号没有修改计件权限，请由有权限的管理员或经理修改。');
+        setSavingId(undefined);
+        return;
+      }
+
+      if (row.type === 'MISSING_DAILY_REPORT') {
+        message.info('核对结果已保存。漏报项缺少计划编号，无法定位单条计件，请由有权限的管理员或经理核实后处理。');
+        setSavingId(undefined);
+        return;
+      }
+
+      if (row.type !== 'HIGH_DAILY_OUTPUT' && row.type !== 'HISTORICAL_CHANGE') {
+        message.info('核对结果已保存。该异常涉及计划或工序整体，没有可直接定位的单条计件，请由有权限的管理员或经理核查处理。');
+        setSavingId(undefined);
+        return;
+      }
+
+      const { details } = row;
+      const planId = details.planId || entityId(details.plan);
+      const employeeId = details.employeeId || entityId(details.employee);
+      const processId = details.processId || entityId(details.process);
+      if (!planId || !employeeId || !processId) {
+        message.info('核对结果已保存。异常信息不足以定位单条计件，请由有权限的管理员或经理核实后修改。');
+        setSavingId(undefined);
+        return;
+      }
+
+      try {
+        const candidates = (await pieceWorkApi.list(planId)).filter((piece) => (
+          piece.employeeId === employeeId
+          && piece.processId === processId
+          && (details.quantity == null || piece.quantity === details.quantity)
+        ));
+        if (candidates.length === 1) {
+          navigate(`/capacity/${encodeURIComponent(planId)}?${new URLSearchParams({
+            editPieceWorkId: candidates[0].id,
+          }).toString()}`);
+        } else {
+          message.info('核对结果已保存。未能唯一定位对应计件，请由有权限的管理员或经理核实后修改。');
+        }
+      } catch {
+        message.info('核对结果已保存，但计件列表加载失败，请由有权限的管理员或经理核实后修改。');
+      }
+    }
+    setSavingId(undefined);
   };
 
   if (!factory) return <div className="page-container"><Empty description="请先在顶栏选择厂区" /></div>;
@@ -87,6 +116,14 @@ const PieceWorkReview = () => {
         style={{ marginBottom: 16 }}
         title="异常仅供组长或管理员辅助核对，由人工判断；不会自动扣工资，也不会拦截计件上报。"
       />
+      {!isFactoryAdmin && (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 16 }}
+          title="当前核对列表接口未返回权限标识，无法确认当前账号是否为组长；为避免无权限提交，当前仅可查看，请联系管理员核对。"
+        />
+      )}
       {error && <Alert title={error} type="error" showIcon style={{ marginBottom: 16 }} />}
       {note && <Alert title={note} type="info" showIcon style={{ marginBottom: 16 }} />}
       <AppTable
@@ -105,7 +142,7 @@ const PieceWorkReview = () => {
           {
             title: '核对结果',
             key: 'review',
-            render: (_value, row) => row.status === 'PENDING' ? (
+            render: (_value, row) => row.status === 'PENDING' && isFactoryAdmin ? (
               <Space wrap>
                 <Button
                   size="small"
@@ -125,7 +162,7 @@ const PieceWorkReview = () => {
                   需更正
                 </Button>
               </Space>
-            ) : row.result || (row.status === 'CONFIRMED' ? '属实' : '需更正'),
+            ) : row.result || (row.status === 'CONFIRMED' ? '属实' : row.status === 'NEEDS_CORRECTION' ? '需更正' : '待核对'),
           },
         ]}
       />

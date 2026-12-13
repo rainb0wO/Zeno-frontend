@@ -9,7 +9,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import MainLayout from './MainLayout';
 import { appTheme, brand, navTone } from '../theme';
 import { useUserStore } from '../stores/userStore';
-import { useFactoryStore } from '../stores/factoryStore';
 import { authApi } from '../services/auth';
 import { changelogApi } from '../services/changelog';
 
@@ -36,13 +35,6 @@ vi.mock('../services/changelog', () => ({
 }));
 
 const menuLabels = ['生产看板', '厂区', '部门', '员工', '款式工艺档案', '生产计划', '计件异常核对', '工资'];
-const verificationAccess = vi.hoisted(() => vi.fn(async () => ({ items: [], note: '' })));
-
-vi.mock('../services/pieceWork', () => ({
-  pieceWorkApi: {
-    listVerification: (...args: unknown[]) => verificationAccess(...args),
-  },
-}));
 
 function matchMediaFor(desktop: boolean) {
   return (query: string) => ({
@@ -81,9 +73,6 @@ function renderAt(path: string) {
 
 describe('MainLayout 侧栏', () => {
   beforeEach(() => {
-    verificationAccess.mockReset();
-    verificationAccess.mockResolvedValue({ items: [], note: '' });
-    useFactoryStore.setState({ currentFactory: { id: 'f1', name: '一厂' }, factories: [] });
     useUserStore.setState({
       user: { id: 'u1', username: '林可', role: 'ADMIN', factoryId: 'f1' },
       token: 'token',
@@ -123,23 +112,31 @@ describe('MainLayout 侧栏', () => {
     expect(sider?.querySelector('.brand-lockup img')).toHaveAttribute('src', '/brand/lockup-light/lockup.png');
   });
 
-  it('only shows verification navigation to users authorized by the backend', async () => {
+  it('only shows verification navigation to administrators when no backend access marker exists', async () => {
     useUserStore.setState({
       user: { id: 'u1', username: '组长', role: 'USER', factoryId: 'f1' },
       role: 'USER',
     });
-    verificationAccess.mockResolvedValueOnce({ items: [], note: '' });
     const authorized = renderAt('/capacity');
-    expect(await screen.findByRole('menuitem', { name: '计件异常核对' })).toBeInTheDocument();
+    expect(await screen.findByRole('menuitem', { name: '生产计划' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: '计件异常核对' })).not.toBeInTheDocument();
     authorized.unmount();
 
+    useUserStore.setState({
+      user: { id: 'u3', username: '林可', role: 'ADMIN', factoryId: 'f1' },
+      role: 'ADMIN',
+    });
+    renderAt('/capacity');
+    expect(await screen.findByRole('menuitem', { name: '计件异常核对' })).toBeInTheDocument();
+  });
+
+  it('hides the verification sidebar entry from a manager without an explicit backend permission marker', async () => {
     useUserStore.setState({
       user: { id: 'u2', username: '经理', role: 'MANAGER', factoryId: 'f1' },
       role: 'MANAGER',
     });
-    verificationAccess.mockRejectedValueOnce(new Error('无核对权限'));
     renderAt('/capacity');
-    await waitFor(() => expect(verificationAccess).toHaveBeenCalledTimes(2));
+    expect(await screen.findByRole('menuitem', { name: '生产计划' })).toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: '计件异常核对' })).not.toBeInTheDocument();
   });
 

@@ -9,6 +9,7 @@ import PieceWorkReview from './PieceWorkReview';
 
 const listAnomalies = vi.hoisted(() => vi.fn());
 const reviewAnomaly = vi.hoisted(() => vi.fn());
+const listPieceWorks = vi.hoisted(() => vi.fn());
 
 vi.mock('../../services/pieceWork', async () => {
   const actual = await vi.importActual<typeof import('../../services/pieceWork')>('../../services/pieceWork');
@@ -16,6 +17,7 @@ vi.mock('../../services/pieceWork', async () => {
     ...actual,
     pieceWorkApi: {
       ...actual.pieceWorkApi,
+        list: (...args: unknown[]) => listPieceWorks(...args),
       listVerification: (...args: unknown[]) => listAnomalies(...args),
       reviewVerification: (...args: unknown[]) => reviewAnomaly(...args),
     },
@@ -47,7 +49,6 @@ const anomaly = {
   type: 'HIGH_DAILY_OUTPUT' as const,
   status: 'PENDING' as const,
   details: {
-    pieceWorkId: 'w1',
     employeeId: 'e1',
     employee: '张三',
     planId: 'p1',
@@ -63,8 +64,12 @@ describe('PieceWorkReview', () => {
   beforeEach(() => {
     listAnomalies.mockReset();
     reviewAnomaly.mockReset();
+    listPieceWorks.mockReset();
     listAnomalies.mockResolvedValue({ items: [anomaly], note: '按部门负责人及管理员权限展示' });
     reviewAnomaly.mockResolvedValue('核对结果已保存');
+    listPieceWorks.mockResolvedValue([
+      { id: 'w1', employeeId: 'e1', processId: 's1', quantity: 120 },
+    ]);
     useFactoryStore.setState({ currentFactory: { id: 'f1', name: '一厂' }, factories: [] });
     useUserStore.setState({
       user: { id: 'u1', username: 'admin', role: 'ADMIN', factoryId: 'f1' },
@@ -89,25 +94,73 @@ describe('PieceWorkReview', () => {
     expect(screen.getByText('按部门负责人及管理员权限展示')).toBeInTheDocument();
   });
 
-  it('records 需更正 and opens the existing piecework editor for that record', async () => {
+  it('locates the matching existing piecework for an eligible correction', async () => {
     const user = userEvent.setup();
     renderReview();
     await user.click(await screen.findByRole('button', { name: '需更正' }));
 
     expect(reviewAnomaly).toHaveBeenCalledWith('fp-1', '需更正');
+    expect(listPieceWorks).toHaveBeenCalledWith('p1');
     expect(await screen.findByText('/capacity/p1?editPieceWorkId=w1')).toBeInTheDocument();
   });
 
-  it('allows a group leader with a non-manager role to use the verification page', async () => {
+  it('does not expose review actions when backend response cannot identify group-leader access', async () => {
     useUserStore.setState({
       user: { id: 'u1', username: '组长', role: 'USER', factoryId: 'f1' },
       role: 'USER',
     });
-    const user = userEvent.setup();
     renderReview();
 
     expect(await screen.findByText('张三')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: '需更正' }));
+    expect(screen.queryByRole('button', { name: '需更正' })).not.toBeInTheDocument();
+    expect(screen.getByText(/接口未返回权限标识/)).toBeInTheDocument();
+    expect(reviewAnomaly).not.toHaveBeenCalled();
+  });
+
+  it('does not create piecework for plan-level anomalies', async () => {
+    const user = userEvent.setup();
+    listAnomalies.mockResolvedValue({
+      items: [{ ...anomaly, type: 'PROCESS_REVERSED', details: { planId: 'p1', employeeId: 'e1', processId: 's1' } }],
+      note: '',
+    });
+    renderReview();
+    await user.click(await screen.findByRole('button', { name: '需更正' }));
+
     expect(reviewAnomaly).toHaveBeenCalledWith('fp-1', '需更正');
+    expect(listPieceWorks).not.toHaveBeenCalled();
+    expect(await screen.findByText(/该异常涉及计划或工序整体/)).toBeInTheDocument();
+    expect(screen.queryByText(/\/capacity\/p1/)).not.toBeInTheDocument();
+  });
+
+  it('does not open a new record for missing-report corrections without a plan', async () => {
+    const user = userEvent.setup();
+    listAnomalies.mockResolvedValue({
+      items: [{
+        ...anomaly,
+        type: 'MISSING_DAILY_REPORT',
+        details: { employeeId: 'e1', processId: 's1', quantity: 120 },
+      }],
+      note: '',
+    });
+    renderReview();
+    await user.click(await screen.findByRole('button', { name: '需更正' }));
+
+    expect(reviewAnomaly).toHaveBeenCalledWith('fp-1', '需更正');
+    expect(listPieceWorks).not.toHaveBeenCalled();
+    expect(await screen.findByText(/漏报项缺少计划编号，无法定位单条计件/)).toBeInTheDocument();
+    expect(screen.queryByText(/newPieceWork/)).not.toBeInTheDocument();
+  });
+
+  it('does not guess when more than one existing piecework matches', async () => {
+    const user = userEvent.setup();
+    listPieceWorks.mockResolvedValue([
+      { id: 'w1', employeeId: 'e1', processId: 's1', quantity: 120 },
+      { id: 'w2', employeeId: 'e1', processId: 's1', quantity: 120 },
+    ]);
+    renderReview();
+    await user.click(await screen.findByRole('button', { name: '需更正' }));
+
+    expect(await screen.findByText(/未能唯一定位对应计件/)).toBeInTheDocument();
+    expect(screen.queryByText(/\/capacity\/p1/)).not.toBeInTheDocument();
   });
 });
