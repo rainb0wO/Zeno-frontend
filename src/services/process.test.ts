@@ -115,19 +115,21 @@ describe('processApi unitPrice', () => {
       process: { id: 'c', name: '锁边', unitPrice: 0.8, sortOrder: 1 },
     });
 
-    const saved = await processApi.insert('plan-1', { name: '锁边', position: 1, description: '包边', unitPrice: 0.8 });
+    const saved = await processApi.insert('plan-1', { name: '锁边', category: '缝制', position: 1, description: '包边', unitPrice: 0.8 });
     expect(apiPost).toHaveBeenCalledWith(endpoints.planProcessInsert('plan-1'), {
       name: '锁边',
       description: '包边',
+      category: '缝制',
       position: 1,
       unitPrice: 0.8,
     });
     expect(saved.process.unitPrice).toBe(0.8);
 
-    await processApi.insert('plan-1', { name: '预缩', position: 0 });
+    await processApi.insert('plan-1', { name: '预缩', category: '后整检验', position: 0 });
     expect(apiPost).toHaveBeenLastCalledWith(endpoints.planProcessInsert('plan-1'), {
       name: '预缩',
       description: undefined,
+      category: '后整检验',
       position: 0,
     });
     expect(vi.mocked(apiPost).mock.calls[1][1]).not.toHaveProperty('unitPrice');
@@ -153,6 +155,14 @@ describe('processApi unitPrice', () => {
     expect(apiPut).toHaveBeenLastCalledWith(endpoints.process('a'), { unitPrice: 0.8 });
     expect(vi.mocked(apiPut).mock.calls[2][1]).not.toHaveProperty('name');
     expect(vi.mocked(apiPut).mock.calls[2][1]).not.toHaveProperty('description');
+  });
+
+  it('sends a category when updating a process', async () => {
+    vi.mocked(apiPut).mockResolvedValue({ code: 0, message: '工序更新成功' });
+
+    await processApi.update('a', { category: '整烫' });
+
+    expect(apiPut).toHaveBeenCalledWith(endpoints.process('a'), { category: '整烫' });
   });
 
   it('reorders with process ids only, so prices stay where they are', async () => {
