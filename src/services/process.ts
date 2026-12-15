@@ -7,6 +7,7 @@ import { endpoints } from './endpoints';
 export interface ProcessStep {
   name: string;
   description?: string;
+  category?: string;
   /** 这张计划上这道工序的单价，人民币元。创建时不传则后端记 0；更新时不传则保留原价。 */
   unitPrice?: number;
 }
@@ -44,6 +45,7 @@ export interface ProcessGenerationJob {
 export interface ProcessInsertInput {
   name: string;
   description?: string;
+  category: string;
   /** 0 起的插入下标。0 插到最前，等于当前条数时追加到末尾。 */
   position: number;
   /** 不传则后端记 0。 */
@@ -61,6 +63,7 @@ function writeStep(step: Partial<ProcessStep>): Partial<ProcessStep> {
   const body: Partial<ProcessStep> = {};
   if (step.name !== undefined) body.name = step.name;
   if (step.description !== undefined) body.description = step.description;
+  if (step.category !== undefined) body.category = step.category;
   if (step.unitPrice !== undefined) body.unitPrice = step.unitPrice;
   return body;
 }
@@ -85,9 +88,9 @@ function replaceRequestBody(planId: string, input: { styleId?: string; processes
  * - GET  /processes/plan/:planId
  * - POST /processes                         空计划首稿 { planId, processes }，或 { planId, styleId }。不能同时带 styleId 和 processes
  * - POST /processes/replace                 替换整表。{ planId, styleId } 或 { planId, processes }，不能同时传
- * - POST /processes/plan/:planId/insert     { name, description?, position, unitPrice? }，position 从 0 起
+ * - POST /processes/plan/:planId/insert     { name, description?, category, position, unitPrice? }，position 从 0 起
  * - PUT  /processes/plan/:planId/order      { processIds }，只改顺序，不改单价
- * - PUT  /processes/:id                     没带的字段保持原值；只改单价时可以只带 unitPrice
+ * - PUT  /processes/:id                     没带的字段保持原值；只改单价或类别时可只带对应字段
  * - DELETE /processes/:id                   删除工序，并级联删除该工序下的计件
  */
 export const processApi = {
@@ -100,6 +103,7 @@ export const processApi = {
     const result = await apiPost<{ process: ProcessRecord }>(endpoints.planProcessInsert(planId), {
       name: input.name,
       description: input.description,
+      category: input.category,
       position: input.position,
       ...(input.unitPrice !== undefined ? { unitPrice: input.unitPrice } : {}),
     });
