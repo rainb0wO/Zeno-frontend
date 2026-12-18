@@ -37,7 +37,7 @@ function App() {
             <Route path="/join" element={<JoinFactory />} />
             <Route path="/auth/wechat/callback" element={<WeChatCallback />} />
             <Route path="/auth/wechat/bind" element={<WeChatBind />} />
-            <Route path="/h5/group-capacity-entry" element={<GroupCapacityEntry />} />
+            <Route path="/h5/group-capacity-entry" element={<ConfigProvider theme={{ token: { fontSize: 16, controlHeight: 44, controlHeightLG: 48, colorTextSecondary: '#595959' } }}><GroupCapacityEntry /></ConfigProvider>} />
             <Route path="/" element={<ProtectedRoute><MainLayout /></ProtectedRoute>}>
               <Route index element={<Navigate to="/dashboard" replace />} />
               <Route path="dashboard" element={<Dashboard />} />
@@ -48,8 +48,8 @@ function App() {
               <Route path="personnel/:id" element={<PersonnelDetail />} />
               <Route path="styles" element={<StyleArchive />} />
               <Route path="styles/:id" element={<StyleDetail />} />
-              <Route path="capacity" element={<Capacity />} />
-              <Route path="capacity/:id" element={<CapacityDetail />} />
+              <Route path="capacity" element={<ConfigProvider theme={{ token: { fontSize: 16, controlHeight: 44, controlHeightLG: 48, colorTextSecondary: '#595959' } }}><Capacity /></ConfigProvider>} />
+              <Route path="capacity/:id" element={<ConfigProvider theme={{ token: { fontSize: 16, controlHeight: 44, controlHeightLG: 48, colorTextSecondary: '#595959' } }}><CapacityDetail /></ConfigProvider>} />
               <Route path="piece-work-review" element={<PieceWorkReview />} />
               <Route path="salary" element={<Salary />} />
               <Route path="personal-settings" element={<PersonalSettings />} />

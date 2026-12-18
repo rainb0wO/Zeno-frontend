@@ -10,6 +10,7 @@ import { assistantApi, type AssistantOption } from '../../services/assistant';
 import { authApi } from '../../services/auth';
 import { exchangeWeChatCode, startGroupSilentAuth } from '../../services/wechatAuth';
 import { useUserStore } from '../../stores/userStore';
+import GettingStarted from '../../components/GettingStarted';
 
 interface ChatMessage {
   role: 'user' | 'assistant';
@@ -203,10 +204,11 @@ const GroupCapacityEntry = () => {
   };
 
   return (
-    <div style={{ minHeight: '100dvh', background: '#F5F5F5', padding: 'max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) calc(88px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left))' }}>
+    <div className="frontline-page group-entry" style={{ minHeight: '100dvh', background: '#F5F5F5', padding: 'max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) calc(104px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left))' }}>
       <div style={{ maxWidth: 480, margin: '0 auto' }}>
         <h1 style={{ fontSize: 22, margin: '8px 0', overflowWrap: 'anywhere' }}>{view?.factoryName || '小组产量'}</h1>
-        <p style={{ color: '#737373', marginTop: 0 }}>填写今天每人的完成数量。请使用员工本人，不要填工号。</p>
+        <p style={{ color: '#595959', marginTop: 0 }}>填写今天每人的完成数量。请使用员工本人，不要填工号。</p>
+        <GettingStarted kind="group" storageKey="zeno-guide-group" />
         {!token && <Alert title="链接里没有入口令牌，请向管理员要新的群链接" type="error" showIcon />}
         {wechatNotice && <Alert title={wechatNotice} type="warning" showIcon style={{ marginBottom: 12 }} />}
         {bindNotice && <Alert title={bindNotice} type="info" showIcon style={{ marginBottom: 12 }} />}
@@ -216,6 +218,7 @@ const GroupCapacityEntry = () => {
         {error && <Alert title={error} type="error" showIcon style={{ marginBottom: 12 }} />}
         <div style={{ marginBottom: 12 }}>
           <DatePicker
+            aria-label="填报日期"
             value={date}
             allowClear={false}
             inputReadOnly
@@ -237,6 +240,7 @@ const GroupCapacityEntry = () => {
         {view && view.groups.length > 1 && (
           <div style={{ marginBottom: 12 }}>
             <Select
+              aria-label="选择小组"
               value={selectedGroup?.id}
               style={{ width: '100%' }}
               size="large"
@@ -248,7 +252,7 @@ const GroupCapacityEntry = () => {
         <Card title="AI 小助手（只查数，不录入）" size="small" style={{ marginBottom: 12 }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 8, maxHeight: 240, overflowY: 'auto' }}>
             {chatMessages.length === 0 && (
-              <div style={{ color: '#737373' }}>可以问：今天一组做了多少、谁还没填、昨天一组做了多少。</div>
+              <div style={{ color: '#595959' }}>可以问：今天一组做了多少、谁还没填、昨天一组做了多少。</div>
             )}
             {chatMessages.map((item, index) => (
               <div key={index}>
@@ -307,15 +311,16 @@ const GroupCapacityEntry = () => {
           {view && employeeCount === 0 && <Alert title="这一天没有可填报的员工" type="info" showIcon />}
           {selectedGroup && (
             <section key={selectedGroup.id} style={{ background: '#fff', borderRadius: 12, padding: 12, marginBottom: 12 }}>
-              <h2 style={{ fontSize: 16, margin: '4px 0 12px' }}>{selectedGroup.name}</h2>
+              <h2 style={{ fontSize: 20, margin: '4px 0 12px' }}>{selectedGroup.name}</h2>
               {selectedGroup.employees.map((employee) => (
                 <div key={employee.id} style={{ padding: '10px 0', borderTop: '1px solid #f0f0f0' }}>
                   <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
                     <span>
-                      <strong style={{ fontSize: 16 }}>{employee.name}</strong>
-                      {employee.staffNo && <span style={{ display: 'block', color: '#737373', fontSize: 12 }}>工号 {employee.staffNo}</span>}
+                      <strong style={{ fontSize: 18 }}>{employee.name}</strong>
+                      {employee.staffNo && <span style={{ display: 'block', color: '#595959', fontSize: 16 }}>工号 {employee.staffNo}</span>}
                     </span>
                     <InputNumber
+                      aria-label={`${employee.name}的产量`}
                       min={0}
                       inputMode="numeric"
                       size="large"
@@ -326,6 +331,7 @@ const GroupCapacityEntry = () => {
                     />
                   </label>
                   <Checkbox
+                    aria-label={`${employee.name}今日不上班`}
                     checked={absentMap[employee.id] === true}
                     disabled={view?.editable === false}
                     onChange={(event) => setAbsentMap((current) => ({ ...current, [employee.id]: event.target.checked }))}

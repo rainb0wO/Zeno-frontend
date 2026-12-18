@@ -5,3 +5,25 @@
   padding: 0;
   text-align: left;
 }
+
+.frontline-page {
+  color: #111;
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+.frontline-page .ant-btn {
+  min-height: 44px;
+  font-size: 16px;
+}
+
+.frontline-page .ant-card-head-title,
+.frontline-page .ant-table {
+  font-size: 16px;
+}
+
+.group-entry .ant-checkbox-wrapper {
+  min-height: 44px;
+  align-items: center;
+  font-size: 16px;
+}

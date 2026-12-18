@@ -413,7 +413,7 @@ const CapacityDetail = () => {
   const processName = (processId?: string) => orderedProcesses.find((item) => item.id === processId)?.name || processId || '-';
 
   return (
-    <div className="page-container">
+    <div className="page-container frontline-page">
       <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between' }}>
         <h1>{plan?.productName || '生产计划'}</h1>
         <Button onClick={() => navigate('/capacity')}>返回</Button>
