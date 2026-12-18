@@ -24,6 +24,11 @@ const PieceWorkReview = () => {
   const [note, setNote] = useState('');
   const isPlatformAdmin = role?.toUpperCase() === 'SUPER_ADMIN';
   const canReview = canWriteCore || isPlatformAdmin || rows.length > 0;
+  const pending = rows.filter((row) => row.status === 'PENDING');
+  const missingCount = pending.filter((row) => row.type === 'MISSING_DAILY_REPORT').length;
+  const quantityCount = pending.filter((row) => (
+    row.type === 'HIGH_DAILY_OUTPUT' || row.type === 'DOWNSTREAM_LOW' || row.type === 'OVER_TARGET'
+  )).length;
 
   const load = useCallback(async () => {
     if (!factory?.id) return;
@@ -142,6 +147,15 @@ const PieceWorkReview = () => {
       )}
       {error && <Alert title={error} type="error" showIcon style={{ marginBottom: 16 }} />}
       {note && <Alert title={note} type="info" showIcon style={{ marginBottom: 16 }} />}
+      {!loading && !error && (
+        <Alert
+          type="info"
+          showIcon
+          style={{ marginBottom: 16 }}
+          title={`待核对：应报未报 ${missingCount} 项，数量异常 ${quantityCount} 项`}
+          description="仅统计列表中待核对的应报未报、单日偏高、后道明显偏低及累计超过目标异常；请结合下方详情人工核实。"
+        />
+      )}
       <AppTable
         rowKey="fingerprint"
         loading={loading}
@@ -153,6 +167,12 @@ const PieceWorkReview = () => {
           { title: '员工', render: (_value, row) => entityLabel(row.details.employeeName || row.details.employee) || '—' },
           { title: '生产计划', render: (_value, row) => entityLabel(row.details.planName || row.details.plan) || '—' },
           { title: '工序', render: (_value, row) => entityLabel(row.details.processName || row.details.process) || '—' },
+          {
+            title: '日期',
+            render: (_value, row) => row.details.date
+              || (typeof row.details.current === 'object' && row.details.current !== null ? row.details.current.date : undefined)
+              || '—',
+          },
           {
             title: '数量',
             render: (_value, row) => {
