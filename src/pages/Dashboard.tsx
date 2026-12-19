@@ -9,9 +9,13 @@ import {
   type DashboardPlan,
 } from '../domain/dashboard';
 import { readErrorMessage } from '../domain/apiEnvelope';
+import { getShanghaiMonth } from '../domain/salary';
 import PlanFlags from '../components/PlanFlags';
+import { useAccess } from '../hooks/useAccess';
 import { dashboardApi } from '../services/dashboard';
 import { planStatusLabel } from '../services/capacity';
+import { pieceWorkApi, type PieceWorkVerificationItem } from '../services/pieceWork';
+import { salaryApi } from '../services/salary';
 import { useFactoryStore } from '../stores/factoryStore';
 import { brand } from '../theme';
 import './Dashboard.css';
@@ -34,6 +38,72 @@ const empty: DashboardOverview = {
 
 function countText(value: number | null): string | number {
   return value == null ? '—' : value;
+}
+
+function OwnerSummary() {
+  const navigate = useNavigate();
+  const [month] = useState(() => getShanghaiMonth());
+  const [salary, setSalary] = useState<number | null>(null);
+  const [quantity, setQuantity] = useState<number | null>(null);
+  const [amount, setAmount] = useState<number | null>(null);
+  const [items, setItems] = useState<PieceWorkVerificationItem[] | null>(null);
+  const [note, setNote] = useState('');
+  const [errors, setErrors] = useState<string[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    const fail = (message: string) => {
+      if (active) setErrors((current) => [...current, message]);
+    };
+    salaryApi.report(month).then((report) => {
+      const values = report.salaries.map((row) => [
+        row.piecePay, row.performance ?? 0, row.attendanceBonus ?? 0, row.fine ?? 0,
+      ]);
+      if (values.some((row) => row.some((value) => typeof value !== 'number' || !Number.isFinite(value)))) {
+        throw new Error('工资数据不完整');
+      }
+      if (active) setSalary(values.reduce((sum, [piece, performance, bonus, fine]) => sum + piece + performance + bonus - fine, 0));
+    }).catch(() => fail('工资汇总加载失败，请前往工资页面查看。'));
+    pieceWorkApi.details({ month }).then((result) => {
+      if (!Number.isFinite(result.totalQuantity) || !Number.isFinite(result.totalAmount)) {
+        throw new Error('计件汇总数据不完整');
+      }
+      if (active) {
+        setQuantity(result.totalQuantity);
+        setAmount(result.totalAmount);
+      }
+    }).catch(() => fail('计件汇总加载失败，请前往工资页面查看。'));
+    pieceWorkApi.listVerification().then((result) => {
+      if (active) {
+        setItems(result.items);
+        setNote(result.note || '');
+      }
+    }).catch(() => fail('异常核对汇总加载失败，请前往异常计件核对页面查看。'));
+    return () => { active = false; };
+  }, [month]);
+
+  const pending = items?.filter((item) => item.status === 'PENDING');
+  const money = (value: number | null) => value == null ? '—' : `¥${value.toFixed(2)}`;
+
+  return (
+    <Card title="经营汇总" style={{ marginTop: 16 }}>
+      {errors.map((error) => <Alert key={error} title={error} type="error" showIcon style={{ marginBottom: 8 }} />)}
+      <div className="board-stats">
+        <Statistic title={`${month} 工资合计`} value={money(salary)} />
+        <Statistic title={`${month} 计件件数`} value={countText(quantity)} />
+        <Statistic title={`${month} 计件金额`} value={money(amount)} />
+        <div>
+          <Statistic title="待核对应报未报" value={countText(pending ? pending.filter((item) => item.type === 'MISSING_DAILY_REPORT').length : null)} />
+          <Statistic title="待核对异常" value={countText(pending?.length ?? null)} style={{ marginTop: 12 }} />
+        </div>
+      </div>
+      <div className="board-note">应报未报和异常为核对接口返回的待核对项，供人工核实，并非全部未填记录。{note}</div>
+      <Space wrap>
+        <Button type="link" onClick={() => navigate('/salary')}>工资与计件明细</Button>
+        <Button type="link" onClick={() => navigate('/piece-work-review')}>异常计件核对</Button>
+      </Space>
+    </Card>
+  );
 }
 
 function PlanProgress({ plan }: { plan: DashboardPlan }) {
@@ -112,6 +182,7 @@ function PlanProgress({ plan }: { plan: DashboardPlan }) {
 const Dashboard = () => {
   const navigate = useNavigate();
   const factory = useFactoryStore((state) => state.currentFactory);
+  const { canWriteCore } = useAccess();
   const factoryId = factory?.id;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -171,6 +242,7 @@ const Dashboard = () => {
             <Statistic title="即将到期" value={countText(view.dueSoonCount)} style={{ marginTop: 12 }} />
           </Card>
         </section>
+        {canWriteCore && factoryId && <OwnerSummary key={factoryId} />}
         <Card title="计划进度" style={{ marginTop: 16 }} extra={<Button type="link" onClick={() => navigate('/capacity')}>全部计划</Button>}>
           {data.capacityPlans.length === 0 ? (
             <Empty description="当前没有进行中的计划" />
