@@ -111,7 +111,7 @@ const CapacityPage = () => {
   if (!factory) return <div className="page-container"><Empty description="请先在顶栏选择厂区" /></div>;
 
   return (
-    <div className="page-container">
+    <div className="page-container frontline-page">
       <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between' }}>
         <h1>生产计划</h1>
         {canWriteCore && <Button type="primary" onClick={openCreate}>新建计划</Button>}
