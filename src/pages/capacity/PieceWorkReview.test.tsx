@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { App as AntdApp, ConfigProvider } from 'antd';
+import { App as AntdApp, ConfigProvider, message } from 'antd';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useFactoryStore } from '../../stores/factoryStore';
@@ -93,6 +93,43 @@ describe('PieceWorkReview', () => {
     expect(await screen.findByText('属实')).toBeInTheDocument();
     expect(screen.getByText(/不会自动扣工资，也不会拦截计件上报/)).toBeInTheDocument();
     expect(screen.getByText('按部门负责人及管理员权限展示')).toBeInTheDocument();
+  });
+
+  it('shows pending missing reports and quantity anomalies without repeated popups on refresh', async () => {
+    const user = userEvent.setup();
+    const info = vi.spyOn(message, 'info');
+    const warning = vi.spyOn(message, 'warning');
+    listAnomalies.mockResolvedValue({
+      items: [
+        { ...anomaly, fingerprint: 'missing', type: 'MISSING_DAILY_REPORT', details: { employee: '李四', date: '2026-12-02' } },
+        anomaly,
+        { ...anomaly, fingerprint: 'reviewed', status: 'CONFIRMED', result: '属实' },
+      ],
+    });
+    renderReview();
+
+    expect(await screen.findByText('应报未报')).toBeInTheDocument();
+    expect(screen.getByText('2026-12-02')).toBeInTheDocument();
+    expect(screen.getAllByText('2026-12-01')).toHaveLength(2);
+    expect(screen.getByText(/待核对：应报未报 1 项，数量异常 1 项/)).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /刷\s*新/ }));
+    expect(await screen.findByText(/待核对：应报未报 1 项，数量异常 1 项/)).toBeInTheDocument();
+    expect(listAnomalies).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(info).not.toHaveBeenCalled();
+    expect(warning).not.toHaveBeenCalled();
+    info.mockRestore();
+    warning.mockRestore();
+  });
+
+  it('updates the pending summary after a manual review', async () => {
+    const user = userEvent.setup();
+    renderReview();
+    expect(await screen.findByText(/数量异常 1 项/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /属\s*实/ }));
+    expect(await screen.findByText(/数量异常 0 项/)).toBeInTheDocument();
   });
 
   it('locates the matching existing piecework for an eligible correction', async () => {
