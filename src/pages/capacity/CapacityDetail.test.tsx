@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App as AntdApp, ConfigProvider, message } from 'antd';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -111,6 +111,7 @@ describe('CapacityDetail processes', () => {
     updatePieceWork.mockResolvedValue('计件已修改');
     listEmployees.mockReset();
     applyStyle.mockReset();
+    vi.mocked(processApi.reorder).mockReset();
     createGenerationJob.mockReset();
     getGenerationProgress.mockReset();
     createGenerationJob.mockResolvedValue({ jobId: 'job-1' });
@@ -155,6 +156,25 @@ describe('CapacityDetail processes', () => {
 
     await destroyMessages();
     expect(screen.queryByText('测试提示')).not.toBeInTheDocument();
+  });
+
+  it('rolls back a category change when reordering the process fails', async () => {
+    listProcesses.mockResolvedValue([
+      { id: 'a', name: '裁片', category: '裁剪', sortOrder: 0 },
+      { id: 'b', name: '车缝', category: '缝制', sortOrder: 1 },
+    ]);
+    vi.mocked(processApi.reorder).mockRejectedValueOnce(new Error('保存顺序失败'));
+    renderDetail();
+    const cutting = (await screen.findByText('裁片')).closest('.process-row');
+    const sewing = screen.getByText('车缝').closest('.process-row');
+    fireEvent.dragStart(cutting!);
+    fireEvent.dragOver(sewing!);
+    fireEvent.drop(sewing!);
+
+    await waitFor(() => {
+      expect(updateProcess).toHaveBeenNthCalledWith(1, 'a', { category: '缝制' });
+      expect(updateProcess).toHaveBeenNthCalledWith(2, 'a', { category: '裁剪' });
+    });
   });
 
   it('shows the returned status and flags', async () => {
@@ -535,7 +555,7 @@ describe('CapacityDetail processes', () => {
       role: 'MANAGER',
     });
     const managerView = renderDetail();
-    expect(await screen.findByText('裁剪')).toBeInTheDocument();
+    expect(await screen.findByTestId('process-name')).toHaveTextContent('裁剪');
     expect(screen.getByRole('button', { name: '重新生成' })).toBeEnabled();
     expect(screen.queryByRole('button', { name: '从款式写入' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '生成工序' })).not.toBeInTheDocument();
@@ -557,7 +577,7 @@ describe('CapacityDetail processes', () => {
         { id: 'a', name: '裁剪', sortOrder: 0, unitPrice: 1.5 },
       ]);
       const filled = renderDetail();
-      expect(await screen.findByText('裁剪')).toBeInTheDocument();
+      expect(await screen.findByTestId('process-name')).toHaveTextContent('裁剪');
       expect(screen.queryByRole('button', { name: '重新生成' })).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: '生成工序' })).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: '从款式写入' })).not.toBeInTheDocument();

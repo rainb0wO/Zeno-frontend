@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, Empty, Form, Input, Modal, type InputRef } from 'antd';
+import { Button, Empty, Form, Input, Modal, Select, type InputRef } from 'antd';
 import { HolderOutlined } from '@ant-design/icons';
 import { readErrorMessage } from '../../domain/apiEnvelope';
 import {
@@ -24,12 +24,22 @@ export interface ProcessInsertRequest {
   position: number;
   name: string;
   description?: string;
+  category: string;
   unitPrice?: number;
 }
+
+const PROCESS_CATEGORIES = ['裁剪', '缝制', '后整检验', '整烫', '包装', '其他'] as const;
+type ProcessCategory = (typeof PROCESS_CATEGORIES)[number];
+export type ProcessCategoryChange = {
+  id: string;
+  category: ProcessCategory;
+  previousCategory: string;
+};
 
 interface ProcessFormValues {
   name: string;
   description?: string;
+  category: ProcessCategory;
   unitPrice?: string;
 }
 
@@ -46,7 +56,13 @@ interface ProcessEditorProps {
   onInsert: (input: ProcessInsertRequest) => Promise<void>;
   onUpdate: (id: string, input: Partial<ProcessStep>) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
-  onReorder: (ids: string[]) => Promise<void>;
+  onReorder: (ids: string[], categoryChange?: ProcessCategoryChange) => Promise<void>;
+}
+
+function processCategory(category?: string): ProcessCategory {
+  return PROCESS_CATEGORIES.includes(category as ProcessCategory)
+    ? (category as ProcessCategory)
+    : '其他';
 }
 
 function useAllowRowDrag() {
@@ -213,13 +229,14 @@ const ProcessEditor = ({
   onReorder,
 }: ProcessEditorProps) => {
   const incoming = sortProcesses(processes);
-  const incomingKey = incoming.map((row) => `${row.id}:${row.sortOrder ?? ''}:${row.name}:${row.description ?? ''}:${row.unitPrice ?? ''}`).join('|');
+  const incomingKey = incoming.map((row) => `${row.id}:${row.sortOrder ?? ''}:${row.name}:${row.description ?? ''}:${row.category ?? ''}:${row.unitPrice ?? ''}`).join('|');
   const [insertAt, setInsertAt] = useState<number | null>(null);
   const [editing, setEditing] = useState<ProcessRecord | null>(null);
   const [pendingDelete, setPendingDelete] = useState<ProcessRecord | null>(null);
   const [saving, setSaving] = useState(false);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dropTargetId, setDropTargetId] = useState<string | null>(null);
+  const [collapsedCategories, setCollapsedCategories] = useState<Set<ProcessCategory>>(() => new Set());
   const [incomingSeen, setIncomingSeen] = useState(incomingKey);
   const [rows, setRows] = useState(incoming);
   const dragId = useRef<string | null>(null);
@@ -232,8 +249,9 @@ const ProcessEditor = ({
     setRows(incoming);
   }
 
-  const openInsert = (position: number) => {
+  const openInsert = (position: number, category?: ProcessCategory) => {
     insertForm.resetFields();
+    insertForm.setFieldsValue({ category: category ?? processCategory(rows[position]?.category ?? rows[position - 1]?.category) });
     setInsertAt(position);
   };
 
@@ -252,6 +270,7 @@ const ProcessEditor = ({
         position: insertAt,
         name: values.name.trim(),
         description: values.description?.trim() || undefined,
+        category: values.category ?? '其他',
         ...(unitPrice !== undefined ? { unitPrice } : {}),
       });
       setInsertAt(null);
@@ -275,6 +294,7 @@ const ProcessEditor = ({
     const input: Partial<ProcessStep> = {
       name: values.name.trim(),
       description: values.description?.trim() || undefined,
+      category: values.category ?? '其他',
     };
     setSaving(true);
     try {
@@ -287,12 +307,16 @@ const ProcessEditor = ({
     }
   };
 
-  const commitOrder = async (nextIds: string[] | null) => {
+  const commitOrder = async (nextIds: string[] | null, categoryChange?: ProcessCategoryChange) => {
     if (!canWrite || !nextIds) return;
     const previous = rows;
-    setRows(orderByIds(rows, nextIds));
+    const reordered = orderByIds(rows, nextIds);
+    setRows(categoryChange
+      ? reordered.map((row) => row.id === categoryChange.id ? { ...row, category: categoryChange.category } : row)
+      : reordered);
     try {
-      await onReorder(nextIds);
+      if (categoryChange) await onReorder(nextIds, categoryChange);
+      else await onReorder(nextIds);
     } catch {
       setRows(previous);
     }
@@ -304,15 +328,47 @@ const ProcessEditor = ({
     setDraggingId(null);
     setDropTargetId(null);
     if (!fromId) return;
-    await commitOrder(reorderByDrop(rows.map((row) => row.id), fromId, targetId));
+    const source = rows.find((row) => row.id === fromId);
+    const target = rows.find((row) => row.id === targetId);
+    const category = target ? processCategory(target.category) : undefined;
+    await commitOrder(
+      reorderByDrop(rows.map((row) => row.id), fromId, targetId),
+      source && category && processCategory(source.category) !== category
+        ? { id: source.id, category, previousCategory: source.category ?? '其他' }
+        : undefined,
+    );
+  };
+
+  const dropOnCategory = async (category: ProcessCategory) => {
+    const fromId = dragId.current;
+    dragId.current = null;
+    setDraggingId(null);
+    setDropTargetId(null);
+    if (!fromId) return;
+    const source = rows.find((row) => row.id === fromId);
+    if (!source || processCategory(source.category) === category) return;
+    await commitOrder(rows.map((row) => row.id), {
+      id: source.id,
+      category,
+      previousCategory: source.category ?? '其他',
+    });
   };
 
   const moveBy = (id: string, offset: -1 | 1) => {
-    const index = rows.findIndex((row) => row.id === id);
-    const target = rows[index + offset];
+    const row = rows.find((item) => item.id === id);
+    if (!row) return;
+    const group = rows.filter((item) => processCategory(item.category) === processCategory(row.category));
+    const index = group.findIndex((item) => item.id === id);
+    const target = group[index + offset];
     if (!target) return;
     void commitOrder(reorderByDrop(rows.map((row) => row.id), id, target.id));
   };
+
+  const categoryGroups = PROCESS_CATEGORIES.map((category) => ({
+    category,
+    rows: rows.filter((row) => processCategory(row.category) === category),
+  }));
+  const sequenceById = new Map(rows.map((row, index) => [row.id, index + 1]));
 
   const insertHint = insertAt == null
     ? ''
@@ -334,6 +390,13 @@ const ProcessEditor = ({
         )
       ) : (
         <div>
+          <nav className="process-category-nav" aria-label="工序分类快速定位">
+            {categoryGroups.map(({ category }) => (
+              <a key={category} href={`#process-category-${PROCESS_CATEGORIES.indexOf(category)}`}>
+                {category}
+              </a>
+            ))}
+          </nav>
           <div className="process-head">
             <span>序号</span>
             {canWrite && <span />}
@@ -342,73 +405,126 @@ const ProcessEditor = ({
             <span>说明</span>
             {canWrite && <span>操作</span>}
           </div>
-          {rows.map((row, index) => (
-            <div key={row.id}>
-              {canWrite && (
-                <button type="button" className="process-slot" onClick={() => openInsert(index)}>
-                  在此增加工序
-                </button>
-              )}
-              <div
-                className={`process-row${draggingId === row.id ? ' is-dragging' : ''}${dropTargetId === row.id ? ' is-drop-target' : ''}`}
-                draggable={canWrite && allowRowDrag}
-                onDragStart={(event) => {
-                  if (!canWrite) return;
-                  dragId.current = row.id;
-                  setDraggingId(row.id);
-                  event.dataTransfer?.setData('text/plain', row.id);
-                  if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
-                }}
-                onDragEnd={() => {
-                  dragId.current = null;
-                  setDraggingId(null);
-                  setDropTargetId(null);
-                }}
+          {categoryGroups.map(({ category, rows: groupRows }) => {
+            const collapsed = collapsedCategories.has(category);
+            const insertionPosition = groupRows.length
+              ? rows.findIndex((row) => row.id === groupRows[groupRows.length - 1].id) + 1
+              : rows.length;
+            return (
+              <section
+                key={category}
+                id={`process-category-${PROCESS_CATEGORIES.indexOf(category)}`}
+                className="process-category-group"
                 onDragOver={(event) => {
-                  if (!canWrite) return;
-                  event.preventDefault();
-                  setDropTargetId(row.id);
+                  if (canWrite && dragId.current) event.preventDefault();
                 }}
                 onDrop={(event) => {
+                  if (!canWrite) return;
                   event.preventDefault();
-                  void dropOn(row.id);
+                  event.stopPropagation();
+                  void dropOnCategory(category);
                 }}
               >
-                <span className="process-seq" data-testid={`process-seq-${row.id}`}>{index + 1}</span>
-                {canWrite && <HolderOutlined className="process-grip" aria-label="拖动调整顺序" />}
-                <span className="process-name" data-testid="process-name">{row.name}</span>
-                <ProcessPriceCell
-                  row={row}
-                  canWrite={canWrite}
-                  onSave={(unitPrice) => onUpdate(row.id, { unitPrice })}
-                />
-                <span className="process-desc">{row.description || '-'}</span>
-                {canWrite && (
-                  <div className="process-actions">
-                    <Button className="process-move" aria-label={`上移${row.name}`} disabled={index === 0} onClick={() => moveBy(row.id, -1)}>上移</Button>
-                    <Button className="process-move" aria-label={`下移${row.name}`} disabled={index === rows.length - 1} onClick={() => moveBy(row.id, 1)}>下移</Button>
-                    <Button
-                      onClick={() => {
-                        setEditing(row);
-                        editForm.setFieldsValue({
-                          name: row.name,
-                          description: row.description,
-                        });
-                      }}
-                    >
-                      编辑
-                    </Button>
-                    <Button danger onClick={() => setPendingDelete(row)}>删除</Button>
+                <h3 className="process-category-heading">
+                  <button
+                    type="button"
+                    className="process-category-toggle"
+                    aria-expanded={!collapsed}
+                    onClick={() => setCollapsedCategories((current) => {
+                      const next = new Set(current);
+                      if (next.has(category)) next.delete(category);
+                      else next.add(category);
+                      return next;
+                    })}
+                  >
+                    <span className={`process-category-tag category-${PROCESS_CATEGORIES.indexOf(category)}`}>{category}</span>
+                    <span>{groupRows.length} 道工序</span>
+                    <span aria-hidden="true">{collapsed ? '展开' : '折叠'}</span>
+                  </button>
+                </h3>
+                {!collapsed && (
+                  <div className="process-category-rows">
+                    {groupRows.map((row) => {
+                      const groupIndex = groupRows.findIndex((item) => item.id === row.id);
+                      return (
+                        <div key={row.id}>
+                          {canWrite && (
+                            <button
+                              type="button"
+                              className="process-slot"
+                              onClick={() => openInsert(rows.findIndex((item) => item.id === row.id), category)}
+                            >
+                              在此增加工序
+                            </button>
+                          )}
+                          <div
+                            className={`process-row${draggingId === row.id ? ' is-dragging' : ''}${dropTargetId === row.id ? ' is-drop-target' : ''}`}
+                            draggable={canWrite && allowRowDrag}
+                            onDragStart={(event) => {
+                              if (!canWrite) return;
+                              dragId.current = row.id;
+                              setDraggingId(row.id);
+                              event.dataTransfer?.setData('text/plain', row.id);
+                              if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+                            }}
+                            onDragEnd={() => {
+                              dragId.current = null;
+                              setDraggingId(null);
+                              setDropTargetId(null);
+                            }}
+                            onDragOver={(event) => {
+                              if (!canWrite) return;
+                              event.preventDefault();
+                              setDropTargetId(row.id);
+                            }}
+                            onDrop={(event) => {
+                              event.preventDefault();
+                              event.stopPropagation();
+                              void dropOn(row.id);
+                            }}
+                          >
+                            <span className="process-seq" data-testid={`process-seq-${row.id}`}>{sequenceById.get(row.id)}</span>
+                            {canWrite && <HolderOutlined className="process-grip" aria-label="拖动调整顺序" />}
+                            <span className="process-name" data-testid="process-name">{row.name}</span>
+                            <ProcessPriceCell
+                              row={row}
+                              canWrite={canWrite}
+                              onSave={(unitPrice) => onUpdate(row.id, { unitPrice })}
+                            />
+                            <span className="process-desc">{row.description || '-'}</span>
+                            {canWrite && (
+                              <div className="process-actions">
+                                <Button className="process-move" aria-label={`上移${row.name}`} disabled={groupIndex === 0} onClick={() => moveBy(row.id, -1)}>上移</Button>
+                                <Button className="process-move" aria-label={`下移${row.name}`} disabled={groupIndex === groupRows.length - 1} onClick={() => moveBy(row.id, 1)}>下移</Button>
+                                <Button
+                                  onClick={() => {
+                                    setEditing(row);
+                                    editForm.setFieldsValue({
+                                      name: row.name,
+                                      description: row.description,
+                                      category: processCategory(row.category),
+                                    });
+                                  }}
+                                >
+                                  编辑
+                                </Button>
+                                <Button danger onClick={() => setPendingDelete(row)}>删除</Button>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                    {canWrite && (
+                      <button type="button" className="process-slot" onClick={() => openInsert(insertionPosition, category)}>
+                        在此增加工序
+                      </button>
+                    )}
                   </div>
                 )}
-              </div>
-            </div>
-          ))}
-          {canWrite && (
-            <button type="button" className="process-slot" onClick={() => openInsert(rows.length)}>
-              在此增加工序
-            </button>
-          )}
+              </section>
+            );
+          })}
         </div>
       )}
 
@@ -426,6 +542,12 @@ const ProcessEditor = ({
         <Form form={insertForm} className="process-form" layout="vertical" key={insertAt ?? 'new'}>
           <Form.Item name="name" label="名称" rules={[{ required: true, message: '请输入工序名称' }]}>
             <Input />
+          </Form.Item>
+          <Form.Item name="category" label="类别" rules={[{ required: true, message: '请选择工序类别' }]}>
+            <Select
+              virtual={false}
+              options={PROCESS_CATEGORIES.map((category) => ({ value: category, label: category }))}
+            />
           </Form.Item>
           <Form.Item
             name="unitPrice"
@@ -457,6 +579,12 @@ const ProcessEditor = ({
           </Form.Item>
           <Form.Item name="description" label="说明">
             <Input.TextArea rows={3} />
+          </Form.Item>
+          <Form.Item name="category" label="类别" rules={[{ required: true, message: '请选择工序类别' }]}>
+            <Select
+              virtual={false}
+              options={PROCESS_CATEGORIES.map((category) => ({ value: category, label: category }))}
+            />
           </Form.Item>
         </Form>
       </Modal>
