@@ -28,11 +28,16 @@ describe('功能引导覆盖', () => {
   it('引导提到的按钮名称与页面源码一致', () => {
     for (const guide of Object.values(guides)) {
       for (const step of guide.steps) {
+        const text = `${step.action}${step.result}${step.recovery}`;
+        for (const [, mention] of text.matchAll(/“([^”]+)”/g)) {
+          if (['厂区', '计划进度', '工资汇总'].includes(mention)) continue;
+          expect(step.buttons?.map((button) => button.label)).toContain(mention);
+        }
         for (const button of step.buttons ?? []) {
-          expect(step.action).toContain(`“${button.label}”`);
+          expect(text).toContain(`“${button.label}”`);
           const source = readFileSync(button.source, 'utf8');
           const label = button.label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-          expect(source).toMatch(new RegExp(`(?:>\\s*${label}\\s*<|(?:okText|cancelText|enterButton)=["']${label}["']|:\\s*['"]${label}['"])`));
+          expect(source).toMatch(new RegExp(`(?:>\\s*${label}\\s*<|(?:okText|cancelText|enterButton)=["']${label}["']|[?:]\\s*['"]${label}['"])`));
         }
       }
     }
