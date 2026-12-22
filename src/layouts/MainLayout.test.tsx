@@ -168,9 +168,14 @@ describe('MainLayout 侧栏', () => {
     const user = userEvent.setup();
     renderAt('/capacity');
 
+    expect(screen.getByRole('region', { name: '如何更好地操作『生产计划』页面' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '跳过引导' }));
     await user.click(await screen.findByRole('menuitem', { name: '厂区' }));
     expect(await screen.findByText('厂区页')).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: '厂区' })).toHaveClass('ant-menu-item-selected');
+    expect(screen.getByRole('region', { name: '如何更好地操作『厂区』页面' })).toBeInTheDocument();
+    await user.click(screen.getByRole('menuitem', { name: '生产计划' }));
+    expect(screen.queryByRole('region', { name: '如何更好地操作『生产计划』页面' })).not.toBeInTheDocument();
   });
 
   it('收起后使用浅底上的深色图标', async () => {

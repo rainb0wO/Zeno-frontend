@@ -17,6 +17,7 @@ import {
 } from '@ant-design/icons';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import GettingStarted from '../components/GettingStarted';
+import { guides } from '../guides';
 import { authApi } from '../services/auth';
 import { factoryApi } from '../services/factory';
 import { pieceWorkApi } from '../services/pieceWork';
@@ -288,7 +289,15 @@ const MainLayout = () => {
           </Space>
         </Header>
         <Content className="main-content">
-          {user?.id && <GettingStarted key={user.id} kind="platform" storageKey={`zeno-guide-platform-${user.id}`} />}
+          {user?.id && guides[location.pathname] && (
+            <GettingStarted
+              key={`${user.id}:${location.pathname}`}
+              guide={guides[location.pathname]}
+              storageKey={`zeno-guide-${user.id}-${location.pathname}`}
+              role={role}
+              canReview={canReviewPieceWork}
+            />
+          )}
           <Outlet />
         </Content>
       </Layout>

@@ -14,7 +14,7 @@ import App from './App';
 
 describe('group entry route', () => {
   beforeEach(() => {
-    localStorage.removeItem('zeno-guide-group');
+    localStorage.removeItem('zeno-guide-group-v1');
     init.mockReset();
     init.mockResolvedValue({
       factoryName: '一厂',
@@ -32,6 +32,6 @@ describe('group entry route', () => {
     expect(window.location.search).toContain('token=group-token');
     expect(screen.queryByText('微信没有返回 token 或 bindTicket')).not.toBeInTheDocument();
     expect(init).toHaveBeenCalledWith('group-token', expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/));
-    expect(screen.getByRole('region', { name: '新手引导' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: '如何更好地操作『群填报』页面' })).toBeInTheDocument();
   });
 });
