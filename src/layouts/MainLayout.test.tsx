@@ -66,10 +66,14 @@ function renderAt(path: string) {
             <Route path="/" element={<MainLayout />}>
               <Route path="dashboard" element={<div>看板页</div>} />
               <Route path="factory" element={<div>厂区页</div>} />
+              <Route path="factory/:id" element={<div>厂区详情页</div>} />
               <Route path="department" element={<div>部门页</div>} />
               <Route path="personnel" element={<div>员工页</div>} />
+              <Route path="personnel/:id" element={<div>员工详情页</div>} />
               <Route path="styles" element={<div>款式页</div>} />
+              <Route path="styles/:id" element={<div>款式详情页</div>} />
               <Route path="capacity" element={<div>计划页</div>} />
+              <Route path="capacity/:id" element={<div>计划详情页</div>} />
               <Route path="salary" element={<div>工资页</div>} />
             </Route>
           </Routes>
@@ -81,6 +85,7 @@ function renderAt(path: string) {
 
 describe('MainLayout 侧栏', () => {
   beforeEach(() => {
+    localStorage.clear();
     verificationList.mockReset();
     verificationList.mockResolvedValue({ items: [], note: '' });
     useFactoryStore.setState({ currentFactory: { id: 'f1', name: '一厂' }, factories: [] });
@@ -176,6 +181,39 @@ describe('MainLayout 侧栏', () => {
     expect(screen.getByRole('region', { name: '如何更好地操作『厂区』页面' })).toBeInTheDocument();
     await user.click(screen.getByRole('menuitem', { name: '生产计划' }));
     expect(screen.queryByRole('region', { name: '如何更好地操作『生产计划』页面' })).not.toBeInTheDocument();
+  });
+
+  it('详情页带编号时显示对应引导', async () => {
+    const detailPaths = [
+      ['/factory/factory-1', '厂区详情'],
+      ['/personnel/employee-1', '员工详情'],
+      ['/styles/style-1', '款式详情'],
+      ['/capacity/plan-1', '生产计划详情'],
+    ];
+
+    for (const [path, title] of detailPaths) {
+      const { unmount } = renderAt(path);
+      expect(await screen.findByRole('region', { name: `如何更好地操作『${title}』页面` })).toBeInTheDocument();
+      unmount();
+    }
+  });
+
+  it('详情页不同编号共用已读记录，第一批仍使用原路径记录键', async () => {
+    const user = userEvent.setup();
+    const firstDetail = renderAt('/factory/factory-1');
+    await user.click(await screen.findByRole('button', { name: '跳过引导' }));
+    expect(localStorage.getItem('zeno-guide-u1-/factory/:id-v1')).toBe('1');
+    firstDetail.unmount();
+
+    renderAt('/factory/factory-2');
+    expect(screen.queryByRole('region', { name: '如何更好地操作『厂区详情』页面' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '不会用？点这里，我教你' })).toBeInTheDocument();
+    expect(localStorage.getItem('zeno-guide-u1-/factory/factory-1-v1')).toBeNull();
+
+    const firstBatch = renderAt('/capacity');
+    await user.click(await screen.findByRole('button', { name: '跳过引导' }));
+    expect(localStorage.getItem('zeno-guide-u1-/capacity-v1')).toBe('1');
+    firstBatch.unmount();
   });
 
   it('收起后使用浅底上的深色图标', async () => {

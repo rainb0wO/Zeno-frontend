@@ -17,7 +17,7 @@ import {
 } from '@ant-design/icons';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import GettingStarted from '../components/GettingStarted';
-import { guides } from '../guides';
+import { guidePathForLocation, guides } from '../guides';
 import { authApi } from '../services/auth';
 import { factoryApi } from '../services/factory';
 import { pieceWorkApi } from '../services/pieceWork';
@@ -60,6 +60,8 @@ const MainLayout = () => {
   const screens = Grid.useBreakpoint();
   const navigate = useNavigate();
   const location = useLocation();
+  const guidePath = guidePathForLocation(location.pathname);
+  const guide = guidePath ? guides[guidePath] : undefined;
   const [collapsed, setCollapsed] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [changelogOpen, setChangelogOpen] = useState(false);
@@ -289,11 +291,11 @@ const MainLayout = () => {
           </Space>
         </Header>
         <Content className="main-content">
-          {user?.id && guides[location.pathname] && (
+          {user?.id && guide && guidePath && (
             <GettingStarted
-              key={`${user.id}:${location.pathname}`}
-              guide={guides[location.pathname]}
-              storageKey={`zeno-guide-${user.id}-${location.pathname}`}
+              key={`${user.id}:${guidePath}`}
+              guide={guide}
+              storageKey={`zeno-guide-${user.id}-${guidePath}`}
               role={role}
               canReview={canReviewPieceWork}
             />
