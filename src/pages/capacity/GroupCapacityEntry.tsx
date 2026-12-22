@@ -11,6 +11,7 @@ import { authApi } from '../../services/auth';
 import { exchangeWeChatCode, startGroupSilentAuth } from '../../services/wechatAuth';
 import { useUserStore } from '../../stores/userStore';
 import GettingStarted from '../../components/GettingStarted';
+import { guides } from '../../guides';
 
 interface ChatMessage {
   role: 'user' | 'assistant';
@@ -208,7 +209,7 @@ const GroupCapacityEntry = () => {
       <div style={{ maxWidth: 480, margin: '0 auto' }}>
         <h1 style={{ fontSize: 22, margin: '8px 0', overflowWrap: 'anywhere' }}>{view?.factoryName || '小组产量'}</h1>
         <p style={{ color: '#595959', marginTop: 0 }}>填写今天每人的完成数量。请使用员工本人，不要填工号。</p>
-        <GettingStarted kind="group" storageKey="zeno-guide-group" />
+        <GettingStarted guide={guides['/h5/group-capacity-entry']} storageKey="zeno-guide-group" />
         {!token && <Alert title="链接里没有入口令牌，请向管理员要新的群链接" type="error" showIcon />}
         {wechatNotice && <Alert title={wechatNotice} type="warning" showIcon style={{ marginBottom: 12 }} />}
         {bindNotice && <Alert title={bindNotice} type="info" showIcon style={{ marginBottom: 12 }} />}
