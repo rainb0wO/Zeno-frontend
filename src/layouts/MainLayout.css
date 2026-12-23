@@ -418,6 +418,36 @@
   background: #F5F5F5;
 }
 
+@media (min-width: 992px) {
+  .main-layout {
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .main-sider .logo-container,
+  .main-sider .version-entry,
+  .main-header {
+    flex-shrink: 0;
+  }
+
+  .main-sider .main-menu {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .main-content-wrapper {
+    min-height: 0;
+  }
+
+  .main-content {
+    min-height: 0;
+    overflow-y: auto;
+  }
+}
+
 /* 响应式设计 */
 @media (max-width: 767px) {
   .user-button,
