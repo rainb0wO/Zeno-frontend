@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Button, ConfigProvider, Drawer, Dropdown, Empty, Grid, Layout, Menu, Modal, Select, Space, Spin, Typography, message } from 'antd';
+import { Button, ConfigProvider, Drawer, Dropdown, Grid, Layout, Menu, Modal, Select, Space, Typography, message } from 'antd';
 import {
   ApartmentOutlined,
   AuditOutlined,
@@ -26,7 +26,6 @@ import { useUserStore } from '../stores/userStore';
 import { BrandLockup, BrandMark } from '../components/BrandLockup';
 import { useAccess } from '../hooks/useAccess';
 import { brand, navTone } from '../theme';
-import { changelogApi, type ChangelogGroups } from '../services/changelog';
 import './MainLayout.css';
 
 const { Header, Sider, Content } = Layout;
@@ -39,6 +38,75 @@ const ROLE_LABEL: Record<string, string> = {
   USER: '员工',
   SUPER_ADMIN: '超级管理员',
 };
+
+const changelogRepositories = [
+  {
+    name: '前端',
+    periods: [
+      {
+        name: '最新更新',
+        features: [],
+        fixes: ['电脑上左侧栏固定，滚动只发生在右侧功能页面。'],
+      },
+      {
+        name: '往期',
+        features: [
+          '可用用户名或手机号加密码登录和注册。',
+          '小组可通过群入口填报产能，入口页有小助手和「今日不上班」。',
+          '员工可查看、新增、编辑和看详情。',
+          '部门可以管理，页面按组和岗位的树展示。',
+          '可以切换厂区，查看厂区。',
+          '生产计划里的工序可以插入、排序、删除，并填写各工序单价；单价可在列表里直接改。',
+          '有款式工艺档案，新建生产计划时可以选择款式；已有工序时可以重新生成，确认后替换整表。',
+          '仪表盘改为生产看板，四个指标卡同一行等宽等高；生产管理可以在手机浏览器里使用。',
+          '可以查询工资和计件明细，工资汇总可实时预览员工工资。',
+          '生产计划状态改为由系统判定；可以人工核对异常计件。',
+          '报工页面更易读，并增加新手引导；九个功能页面和四类详情页各有自己的操作引导。',
+          '左侧栏底部可以打开平台更新记录。',
+          '对外品牌改为忠程协同，侧边栏改为浅色。',
+        ],
+        fixes: [
+          '顶栏用户下拉菜单点击后无法再打开。',
+          '异常计件核对时，记录定位不准。',
+        ],
+      },
+    ],
+  },
+  {
+    name: '后端',
+    periods: [
+      {
+        name: '最新更新',
+        features: [],
+        fixes: ['工资计算统一按生产计划里各工序的单价。'],
+      },
+      {
+        name: '往期',
+        features: [
+          '员工和部门的数据管理，以及登录认证。',
+          '可以切换厂区，各厂区数据互相隔离。',
+          '看板统计，考勤和员工列表支持分页。',
+          '小组填报入口和每日产能填报；登录会话会限制设备数量。',
+          '员工可以绑定登录账号。助手能按规则查询，并查出谁还没填。',
+          '工序可以插入和排序，看板按计件显示完成度；每张生产计划的工序保存各自的单价。',
+          '款式工艺档案；生产计划可以重新生成工序并替换。',
+          '部门先按组和岗位返回，后来支持部门、组、岗位三级。',
+          '工资查询和计件明细。',
+          '提供只读的更新记录。',
+          '按计件和上海日期自动判定生产计划状态。',
+          '接入智能体生成工序，并支持改进模板。',
+          '计件异常可以人工核对。',
+          '生产计划可以记录尺码要求和收尾点数（后端接口已上线，前端目前没有对应页面）。',
+          '工序名称简化，并按生产流程排序。',
+        ],
+        fixes: [
+          '注册缺少字段时，不再报服务器错误，改为明确提示。',
+          '注册密码改为至少 8 位，并且同时包含字母和数字。',
+        ],
+      },
+    ],
+  },
+] as const;
 
 function roleLabel(role?: string): string {
   if (!role) return '';
@@ -65,9 +133,6 @@ const MainLayout = () => {
   const [collapsed, setCollapsed] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [changelogOpen, setChangelogOpen] = useState(false);
-  const [changelog, setChangelog] = useState<ChangelogGroups | null>(null);
-  const [changelogLoading, setChangelogLoading] = useState(false);
-  const [changelogError, setChangelogError] = useState(false);
   const { user, clearAuth } = useUserStore();
   const { role, canWriteCore } = useAccess();
   const { factories, currentFactory, setFactories, setCurrentFactory } = useFactoryStore();
@@ -101,22 +166,6 @@ const MainLayout = () => {
     return () => { alive = false; };
   }, [user?.factoryId, setFactories, setCurrentFactory]);
 
-  useEffect(() => {
-    if (!changelogOpen) return;
-    let alive = true;
-    changelogApi.list()
-      .then((result) => {
-        if (alive) setChangelog(result);
-      })
-      .catch(() => {
-        if (alive) setChangelogError(true);
-      })
-      .finally(() => {
-        if (alive) setChangelogLoading(false);
-      });
-    return () => { alive = false; };
-  }, [changelogOpen]);
-
   const switchFactory = useCallback(async (factoryId: string) => {
     const factory = factories.find((item) => item.id === factoryId);
     if (!factory) return;
@@ -144,8 +193,6 @@ const MainLayout = () => {
 
   const openChangelog = () => {
     setChangelogOpen(true);
-    setChangelogLoading(true);
-    setChangelogError(false);
   };
 
   const selected = menuItems.find((item) => location.pathname === item.key || location.pathname.startsWith(`${item.key}/`))?.key;
@@ -224,24 +271,31 @@ const MainLayout = () => {
         className="changelog-modal"
         closable={{ 'aria-label': '关闭更新记录' }}
       >
-        {changelogLoading ? <Spin className="changelog-loading" /> : null}
-        {changelogError ? <Alert type="error" showIcon message="更新记录加载失败，请稍后重试。" /> : null}
-        {!changelogLoading && !changelogError && changelog && (
-          <>
-            {(['frontend', 'backend'] as const).map((repository) => (
-              <section className="changelog-repository" key={repository}>
-                <h3>{repository === 'frontend' ? '前端' : '后端'}</h3>
-                {changelog[repository].length ? changelog[repository].map((entry) => (
-                  <article className="changelog-entry" key={`${entry.version}-${entry.updatedAt}`}>
-                    <h4>版本 {entry.version}</h4>
-                    <p className="changelog-time">更新时间：{entry.updatedAt}（上海时间）</p>
-                    <p>{entry.changes}</p>
-                  </article>
-                )) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无更新记录" />}
-              </section>
+        <p className="changelog-current-version">当前版本：测试版 v0.4.2</p>
+        {changelogRepositories.map((repository) => (
+          <section className="changelog-repository" key={repository.name}>
+            <h3>{repository.name}</h3>
+            {repository.periods.map((period) => (
+              <article className="changelog-period" key={period.name}>
+                <h4>{period.name}</h4>
+                <div className="changelog-category">
+                  <h5>功能实现：</h5>
+                  <ul>{period.features.length
+                    ? period.features.map((feature) => <li key={feature}>{feature}</li>)
+                    : <li>无</li>}
+                  </ul>
+                </div>
+                <div className="changelog-category">
+                  <h5>漏洞修复：</h5>
+                  <ul>{period.fixes.length
+                    ? period.fixes.map((fix) => <li key={fix}>{fix}</li>)
+                    : <li>无</li>}
+                  </ul>
+                </div>
+              </article>
             ))}
-          </>
-        )}
+          </section>
+        ))}
       </Modal>
       <Layout className="main-content-wrapper">
         <Header className="main-header">
