@@ -299,6 +299,37 @@ describe('MainLayout 侧栏', () => {
     expect(within(dialog).getByRole('button', { name: '关闭更新记录' })).toBeInTheDocument();
   });
 
+  it('超级管理员可看到并打开桌面更新记录入口', async () => {
+    useUserStore.setState({
+      user: { id: 'u3', username: '平台管理员', role: 'SUPER_ADMIN', factoryId: 'f1' },
+      role: 'SUPER_ADMIN',
+    });
+    const user = userEvent.setup();
+    renderAt('/dashboard');
+
+    await user.click(await screen.findByRole('button', { name: '更新记录' }));
+    expect(await screen.findByText('当前版本：测试版 v0.4.2')).toBeInTheDocument();
+  });
+
+  it.each(['MANAGER', 'HR', 'USER'] as const)('%s 登录后桌面侧栏不显示更新记录', (role) => {
+    useUserStore.setState({
+      user: { id: 'u2', username: '普通用户', role, factoryId: 'f1' },
+      role,
+    });
+    renderAt('/dashboard');
+
+    expect(screen.queryByRole('button', { name: '更新记录' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('未登录时桌面侧栏不显示更新记录', () => {
+    useUserStore.setState({ user: null, token: null, isAuthenticated: false, role: null });
+    renderAt('/dashboard');
+
+    expect(screen.queryByRole('button', { name: '更新记录' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
   it('收起侧栏后仍可打开更新记录', async () => {
     const user = userEvent.setup();
     renderAt('/dashboard');
@@ -481,5 +512,41 @@ describe('MainLayout 手机抽屉', () => {
     expect(within(dialog).getByText('当前版本：测试版 v0.4.2')).toBeInTheDocument();
     expect(dialog.closest('.ant-modal-wrap')).toHaveStyle({ zIndex: '1100' });
     expect(changelogApi.list).not.toHaveBeenCalled();
+  });
+
+  it('超级管理员可看到并打开手机菜单更新记录入口', async () => {
+    useUserStore.setState({
+      user: { id: 'u3', username: '平台管理员', role: 'SUPER_ADMIN', factoryId: 'f1' },
+      role: 'SUPER_ADMIN',
+    });
+    const user = userEvent.setup();
+    renderAt('/salary');
+
+    await user.click(screen.getByRole('button', { name: '打开菜单' }));
+    await user.click(await screen.findByRole('button', { name: '更新记录' }));
+    expect(await screen.findByText('当前版本：测试版 v0.4.2')).toBeInTheDocument();
+  });
+
+  it.each(['MANAGER', 'HR', 'USER'] as const)('%s 登录后手机菜单不显示更新记录', async (role) => {
+    useUserStore.setState({
+      user: { id: 'u2', username: '普通用户', role, factoryId: 'f1' },
+      role,
+    });
+    const user = userEvent.setup();
+    renderAt('/salary');
+
+    await user.click(screen.getByRole('button', { name: '打开菜单' }));
+    expect(screen.queryByRole('button', { name: '更新记录' })).not.toBeInTheDocument();
+    expect(screen.queryByText('当前版本：测试版 v0.4.2')).not.toBeInTheDocument();
+  });
+
+  it('未登录时手机菜单不显示更新记录', async () => {
+    useUserStore.setState({ user: null, token: null, isAuthenticated: false, role: null });
+    const user = userEvent.setup();
+    renderAt('/salary');
+
+    await user.click(screen.getByRole('button', { name: '打开菜单' }));
+    expect(screen.queryByRole('button', { name: '更新记录' })).not.toBeInTheDocument();
+    expect(screen.queryByText('当前版本：测试版 v0.4.2')).not.toBeInTheDocument();
   });
 });

@@ -137,6 +137,7 @@ const MainLayout = () => {
   const { role, canWriteCore } = useAccess();
   const { factories, currentFactory, setFactories, setCurrentFactory } = useFactoryStore();
   const isPlatformAdmin = (user?.role || '').toUpperCase() === 'SUPER_ADMIN';
+  const canViewChangelog = Boolean(user?.id && ['ADMIN', 'SUPER_ADMIN'].includes((user.role || '').toUpperCase()));
   const [verificationAccessKey, setVerificationAccessKey] = useState<string | null>(null);
 
   useEffect(() => {
@@ -192,6 +193,7 @@ const MainLayout = () => {
   };
 
   const openChangelog = () => {
+    if (!canViewChangelog) return;
     setChangelogOpen(true);
   };
 
@@ -227,7 +229,7 @@ const MainLayout = () => {
             {collapsed ? <BrandMark variant="light" /> : <BrandLockup variant="light" />}
           </div>
           <Menu theme="light" mode="inline" selectedKeys={selected ? [selected] : []} items={visibleMenuItems} onClick={onMenuClick} className="main-menu" />
-          {versionEntry}
+          {canViewChangelog && versionEntry}
         </Sider>
       )}
       {!screens.lg && (
@@ -258,12 +260,12 @@ const MainLayout = () => {
           }}
         >
           {menu}
-          {versionEntry}
+          {canViewChangelog && versionEntry}
         </Drawer>
       )}
       <Modal
         title="更新记录"
-        open={changelogOpen}
+        open={canViewChangelog && changelogOpen}
         onCancel={() => setChangelogOpen(false)}
         footer={null}
         width={520}
