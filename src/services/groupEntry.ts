@@ -22,10 +22,13 @@ export const groupEntryApi = {
     groupId: string;
     records: GroupSaveRecord[];
   }) => {
-    const result = await apiPost(endpoints.groupSave, buildGroupSavePayload(input), {
+    const result = await apiPost<{ pendingAttributionCount?: number }>(endpoints.groupSave, buildGroupSavePayload(input), {
       skipAuthRedirect: true,
       skipErrorToast: true,
     });
-    return result.message;
+    return {
+      message: result.message,
+      pendingAttributionCount: result.pendingAttributionCount,
+    };
   },
 };

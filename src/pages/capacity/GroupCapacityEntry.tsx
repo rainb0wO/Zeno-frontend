@@ -151,16 +151,21 @@ const GroupCapacityEntry = () => {
     }
     setSaving(true);
     try {
-      let text = '保存成功';
+      let saved: { message: string; pendingAttributionCount?: number } | undefined;
       for (const batch of batches) {
-        text = await groupEntryApi.save({
+        saved = await groupEntryApi.save({
           token,
           date: date.format('YYYY-MM-DD'),
           groupId: batch.groupId,
           records: batch.records,
         });
       }
-      message.success(text || '产量已保存');
+      const notice = typeof saved?.pendingAttributionCount === 'number' && saved.pendingAttributionCount > 0
+        ? `当天还有 ${saved.pendingAttributionCount} 条报工待管理员或经理核对归属。`
+        : '';
+      message.success(notice
+        ? `${saved?.message || '产量已保存'}；${notice}`
+        : saved?.message || '产量已保存');
     } catch (err) {
       message.error(readErrorMessage(err, '保存失败'));
     } finally {
