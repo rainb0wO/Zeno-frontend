@@ -25,7 +25,8 @@ vi.mock('../../services/pieceWork', () => ({
   },
 }));
 
-vi.mock('../../services/capacity', () => ({
+vi.mock('../../services/capacity', async () => ({
+  ...await vi.importActual<typeof import('../../services/capacity')>('../../services/capacity'),
   capacityApi: { list: (...args: unknown[]) => listPlans(...args) },
 }));
 
@@ -73,8 +74,8 @@ describe('PieceWorkReview pending attributions', () => {
     listVerification.mockResolvedValue({ items: [], note: '' });
     listPendingAttributions.mockResolvedValue([pending]);
     listPlans.mockResolvedValue([
-      { id: 'p1', productName: '订单一' },
-      { id: 'p2', productName: '订单二' },
+      { id: 'p1', productName: '订单一', status: 'IN_PROGRESS', startDate: '2026-12-01', endDate: '2026-12-10' },
+      { id: 'p2', productName: '订单二', status: 'PENDING', startDate: '2026-12-11', endDate: '2026-12-20' },
     ]);
     listProcesses.mockImplementation(async (planId: string) => (
       planId === 'p1'
@@ -98,10 +99,10 @@ describe('PieceWorkReview pending attributions', () => {
     await user.click(screen.getByRole('button', { name: '处理归属' }));
     await screen.findByText('日报数量：10；请把全部数量分配到一个或多个生产计划和工序。');
 
-    await choose(user, '第 1 行生产计划', '订单一');
+    await choose(user, '第 1 行生产计划', '订单一（进行中，2026-12-01 至 2026-12-10，编号 p1）');
     await choose(user, '第 1 行工序', '缝制');
     await user.click(screen.getByRole('button', { name: '添加分配行' }));
-    await choose(user, '第 2 行生产计划', '订单二');
+    await choose(user, '第 2 行生产计划', '订单二（待开始，2026-12-11 至 2026-12-20，编号 p2）');
     await choose(user, '第 2 行工序', '裁剪');
     fireEvent.change(screen.getByRole('spinbutton', { name: '第 1 行数量' }), { target: { value: '6' } });
     fireEvent.change(screen.getByRole('spinbutton', { name: '第 2 行数量' }), { target: { value: '4' } });
@@ -114,11 +115,31 @@ describe('PieceWorkReview pending attributions', () => {
     expect(await screen.findByText('归属已保存：订单一 / 缝制：6；订单二 / 裁剪：4')).toBeInTheDocument();
   });
 
+  it('distinguishes same-name plans without filtering completed or pending plans', async () => {
+    const user = userEvent.setup();
+    listPlans.mockResolvedValue([
+      { id: 'p1', productName: '同名订单', status: 'COMPLETED', startDate: '2026-11-01T00:00:00Z', endDate: '2026-11-30T00:00:00Z' },
+      { id: 'p2', productName: '同名订单', status: 'PENDING', startDate: '2026-12-01', endDate: '2026-12-31' },
+    ]);
+    resolveAttribution.mockResolvedValue({ duplicate: false, message: '归属成功', pieceWorks: [] });
+    renderReview();
+    await user.click(await screen.findByRole('button', { name: '处理归属' }));
+    await user.click(screen.getByRole('combobox', { name: '第 1 行生产计划' }));
+    expect(await screen.findByText('同名订单（已完成，2026-11-01 至 2026-11-30，编号 p1）')).toBeInTheDocument();
+    await user.click(screen.getByText('同名订单（待开始，2026-12-01 至 2026-12-31，编号 p2）'));
+    await choose(user, '第 1 行工序', '裁剪');
+    await user.click(screen.getByRole('button', { name: '确认归属' }));
+
+    await waitFor(() => expect(resolveAttribution).toHaveBeenCalledWith('report-1', [
+      { planId: 'p2', processId: 's2', quantity: 10 },
+    ]));
+  });
+
   it('blocks allocations whose sum differs from the report quantity', async () => {
     const user = userEvent.setup();
     renderReview();
     await user.click(await screen.findByRole('button', { name: '处理归属' }));
-    await choose(user, '第 1 行生产计划', '订单一');
+    await choose(user, '第 1 行生产计划', '订单一（进行中，2026-12-01 至 2026-12-10，编号 p1）');
     await choose(user, '第 1 行工序', '缝制');
     fireEvent.change(screen.getByRole('spinbutton', { name: '第 1 行数量' }), { target: { value: '9' } });
     await user.click(screen.getByRole('button', { name: '确认归属' }));
@@ -132,7 +153,7 @@ describe('PieceWorkReview pending attributions', () => {
     resolveAttribution.mockRejectedValue(new ApiError('旧计件待核对', 4090, 409, { unlinkedPieceWorkCount: 2 }));
     renderReview();
     await user.click(await screen.findByRole('button', { name: '处理归属' }));
-    await choose(user, '第 1 行生产计划', '订单一');
+    await choose(user, '第 1 行生产计划', '订单一（进行中，2026-12-01 至 2026-12-10，编号 p1）');
     await choose(user, '第 1 行工序', '缝制');
     await user.click(screen.getByRole('button', { name: '确认归属' }));
 
@@ -146,7 +167,7 @@ describe('PieceWorkReview pending attributions', () => {
     listPendingAttributions.mockResolvedValueOnce([pending]).mockResolvedValueOnce([]);
     renderReview();
     await user.click(await screen.findByRole('button', { name: '处理归属' }));
-    await choose(user, '第 1 行生产计划', '订单一');
+    await choose(user, '第 1 行生产计划', '订单一（进行中，2026-12-01 至 2026-12-10，编号 p1）');
     await choose(user, '第 1 行工序', '缝制');
     await user.click(screen.getByRole('button', { name: '确认归属' }));
 

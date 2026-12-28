@@ -7,7 +7,7 @@ import { useNavigate } from 'react-router-dom';
 import AppTable from '../../components/AppTable';
 import { ApiError, readErrorMessage } from '../../domain/apiEnvelope';
 import { useAccess } from '../../hooks/useAccess';
-import { capacityApi, type ProductionPlan } from '../../services/capacity';
+import { capacityApi, planStatusLabel, type ProductionPlan } from '../../services/capacity';
 import {
   pieceWorkAnomalyTypeLabel,
   pieceWorkApi,
@@ -412,7 +412,10 @@ function AttributionResolveModal({
             placeholder="选择生产计划"
             loading={loadingPlans}
             value={allocation.planId || undefined}
-            options={plans.map((plan) => ({ value: plan.id, label: plan.productName }))}
+            options={plans.map((plan) => ({
+              value: plan.id,
+              label: `${plan.productName}（${planStatusLabel(plan.status)}，${plan.startDate?.slice(0, 10) || '未设置'} 至 ${plan.endDate?.slice(0, 10) || '未设置'}，编号 ${plan.id}）`,
+            }))}
             onChange={(value) => void choosePlan(index, value)}
           />
           <Select
