@@ -16,6 +16,54 @@ describe('pieceWorkApi details', () => {
     vi.mocked(apiPost).mockReset();
   });
 
+  it('lists pending attributions and resolves them with allocation rows', async () => {
+    const attributions = [{
+      id: 'report-1',
+      date: '2026-12-01',
+      quantity: 10,
+      remark: '白班',
+      employee: { id: 'e1', name: '林可', employeeId: 'E001' },
+      employeeId: 'e1',
+      status: 'PENDING',
+      createdAt: '2026-12-01T01:00:00Z',
+      updatedAt: '2026-12-01T01:00:00Z',
+    }];
+    vi.mocked(apiGet).mockResolvedValue({ code: 0, message: 'ok', attributions });
+    await expect(pieceWorkApi.listPendingAttributions()).resolves.toEqual(attributions);
+    expect(apiGet).toHaveBeenCalledWith(endpoints.pendingPieceWorkAttributions, undefined, { skipErrorToast: true });
+
+    const allocations = [
+      { planId: 'p1', processId: 's1', quantity: 6 },
+      { planId: 'p2', processId: 's2', quantity: 4 },
+    ];
+    vi.mocked(apiPost).mockResolvedValue({
+      code: 0,
+      message: '归属成功',
+      duplicate: false,
+      pieceWorks: [{ id: 'w1', planId: 'p1', processId: 's1', employeeId: 'e1', quantity: 6 }],
+    });
+    await expect(pieceWorkApi.resolveAttribution('report/1', allocations)).resolves.toMatchObject({
+      duplicate: false,
+      message: '归属成功',
+    });
+    expect(apiPost).toHaveBeenCalledWith(
+      endpoints.resolvePieceWorkAttribution('report/1'),
+      { allocations },
+    );
+  });
+
+  it('preserves duplicate resolution status so callers never report a second count', async () => {
+    vi.mocked(apiPost).mockResolvedValue({
+      code: 0,
+      message: '已处理',
+      duplicate: true,
+      pieceWorks: [{ id: 'w1', employeeId: 'e1', quantity: 10 }],
+    });
+    await expect(pieceWorkApi.resolveAttribution('report-1', [
+      { planId: 'p1', processId: 's1', quantity: 10 },
+    ])).resolves.toMatchObject({ duplicate: true, pieceWorks: [{ id: 'w1' }] });
+  });
+
   it('loads piece-work details with the month and optional filters', async () => {
     vi.mocked(apiGet).mockResolvedValue({
       code: 0,

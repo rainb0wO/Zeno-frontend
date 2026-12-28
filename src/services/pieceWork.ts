@@ -22,6 +22,30 @@ export interface PieceWorkInput {
   remark?: string;
 }
 
+export interface PendingPieceWorkAttribution {
+  id: string;
+  date: string;
+  quantity: number;
+  remark?: string;
+  employee: { id: string; name: string; employeeId: string };
+  employeeId: string;
+  status: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PieceWorkAllocation {
+  planId: string;
+  processId: string;
+  quantity: number;
+}
+
+export interface PieceWorkAttributionResolution {
+  message: string;
+  duplicate: boolean;
+  pieceWorks: PieceWork[];
+}
+
 export interface PieceWorkDetail {
   id: string;
   date: string;
@@ -89,6 +113,28 @@ export function pieceWorkAnomalyTypeLabel(type: PieceWorkAnomalyType): string {
 }
 
 export const pieceWorkApi = {
+  listPendingAttributions: async () => {
+    const result = await apiGet<{ attributions: PendingPieceWorkAttribution[] }>(
+      endpoints.pendingPieceWorkAttributions,
+      undefined,
+      { skipErrorToast: true },
+    );
+    return requireList<PendingPieceWorkAttribution>(result, 'attributions');
+  },
+
+  resolveAttribution: async (id: string, allocations: PieceWorkAllocation[]): Promise<PieceWorkAttributionResolution> => {
+    const result = await apiPost<PieceWorkAttributionResolution>(
+      endpoints.resolvePieceWorkAttribution(id),
+      { allocations },
+    );
+    if (typeof result.duplicate !== 'boolean') throw new Error('响应缺少 duplicate');
+    return {
+      message: result.message,
+      duplicate: result.duplicate,
+      pieceWorks: requireList<PieceWork>(result, 'pieceWorks'),
+    };
+  },
+
   list: async (planId: string) => {
     const result = await apiGet<{ pieceWorks: PieceWork[] }>(endpoints.planPieceWorks(planId));
     return requireList<PieceWork>(result, 'pieceWorks');

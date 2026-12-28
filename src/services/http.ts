@@ -53,7 +53,7 @@ client.interceptors.response.use(
     const status = error.response?.status;
     const payload = error.response?.data;
     const text = payload?.message || (status === 401 ? '未授权，请重新登录' : '请求失败，请稍后重试');
-    const apiError = new ApiError(text, Number(payload?.code ?? status ?? -1), status);
+    const apiError = new ApiError(text, Number(payload?.code ?? status ?? -1), status, payload);
 
     if (status === 401 && !config?.skipAuthRedirect && !isGroupEntry(url) && !isPublicAuth(url)) {
       message.error('登录已过期，请重新登录');

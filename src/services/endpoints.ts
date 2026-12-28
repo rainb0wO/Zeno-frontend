@@ -37,6 +37,8 @@ export const endpoints = {
   pieceWorks: '/piece-works',
   pieceWork: (id: string) => `/piece-works/${id}`,
   planPieceWorks: (planId: string) => `/piece-works/plan/${planId}`,
+  pendingPieceWorkAttributions: '/piece-works/attributions/pending',
+  resolvePieceWorkAttribution: (id: string) => `/piece-works/attributions/${encodeURIComponent(id)}/resolve`,
   pieceWorkDetails: '/piece-works/details',
   pieceWorkVerification: '/piece-works/verification',
   pieceWorkVerificationReview: (fingerprint: string) => `/piece-works/verification/${encodeURIComponent(fingerprint)}/review`,
