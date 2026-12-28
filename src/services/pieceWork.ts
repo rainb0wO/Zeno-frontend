@@ -116,6 +116,8 @@ export const pieceWorkApi = {
   listPendingAttributions: async () => {
     const result = await apiGet<{ attributions: PendingPieceWorkAttribution[] }>(
       endpoints.pendingPieceWorkAttributions,
+      undefined,
+      { skipErrorToast: true },
     );
     return requireList<PendingPieceWorkAttribution>(result, 'attributions');
   },

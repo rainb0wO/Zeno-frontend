@@ -30,7 +30,7 @@ describe('pieceWorkApi details', () => {
     }];
     vi.mocked(apiGet).mockResolvedValue({ code: 0, message: 'ok', attributions });
     await expect(pieceWorkApi.listPendingAttributions()).resolves.toEqual(attributions);
-    expect(apiGet).toHaveBeenCalledWith(endpoints.pendingPieceWorkAttributions);
+    expect(apiGet).toHaveBeenCalledWith(endpoints.pendingPieceWorkAttributions, undefined, { skipErrorToast: true });
 
     const allocations = [
       { planId: 'p1', processId: 's1', quantity: 6 },

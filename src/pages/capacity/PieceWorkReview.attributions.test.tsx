@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App as AntdApp, ConfigProvider } from 'antd';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -185,5 +185,38 @@ describe('PieceWorkReview pending attributions', () => {
 
     expect(screen.queryByText('待归属报工')).not.toBeInTheDocument();
     expect(listPendingAttributions).not.toHaveBeenCalled();
+  });
+
+  it('ignores a previous factory response after switching factories', async () => {
+    let resolveOld!: (rows: typeof pending[]) => void;
+    listPendingAttributions
+      .mockReturnValueOnce(new Promise((resolve) => { resolveOld = resolve; }))
+      .mockResolvedValueOnce([{ ...pending, id: 'report-2', employee: { ...pending.employee, name: '王师傅' } }]);
+    renderReview();
+    await waitFor(() => expect(listPendingAttributions).toHaveBeenCalledTimes(1));
+
+    act(() => {
+      useFactoryStore.setState({ currentFactory: { id: 'f2', name: '二厂' } });
+    });
+    expect(await screen.findByText('王师傅（工号 E001）')).toBeInTheDocument();
+    await act(async () => { resolveOld([pending]); });
+    expect(screen.queryByText('林可（工号 E001）')).not.toBeInTheDocument();
+    expect(screen.getByText('王师傅（工号 E001）')).toBeInTheDocument();
+  });
+
+  it('still shows a pending-list failure in the page', async () => {
+    listPendingAttributions.mockRejectedValueOnce(new Error('待归属记录加载失败'));
+    renderReview();
+    expect(await screen.findByText('待归属记录加载失败')).toBeInTheDocument();
+  });
+
+  it('handles a pending request rejecting after the page unmounts', async () => {
+    let rejectPending!: (error: Error) => void;
+    listPendingAttributions.mockReturnValueOnce(new Promise((_resolve, reject) => { rejectPending = reject; }));
+    const { unmount } = renderReview();
+    await waitFor(() => expect(listPendingAttributions).toHaveBeenCalledTimes(1));
+    unmount();
+    await act(async () => { rejectPending(new Error('请求失败')); });
+    expect(screen.queryByText('请求失败')).not.toBeInTheDocument();
   });
 });

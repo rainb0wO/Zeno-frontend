@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Button, Card, Empty, InputNumber, Modal, Select, Space, message } from 'antd';
 import dayjs from 'dayjs';
 import timezone from 'dayjs/plugin/timezone';
@@ -40,6 +40,7 @@ const PieceWorkReview = () => {
   const [pendingRows, setPendingRows] = useState<PendingPieceWorkAttribution[]>([]);
   const [pendingLoading, setPendingLoading] = useState(false);
   const [pendingError, setPendingError] = useState('');
+  const pendingRequest = useRef(0);
   const [resolvingAttribution, setResolvingAttribution] = useState<PendingPieceWorkAttribution | null>(null);
   const [attributionNotice, setAttributionNotice] = useState<{ text: string; type: 'success' | 'info' }>();
   const isPlatformAdmin = role?.toUpperCase() === 'SUPER_ADMIN';
@@ -62,14 +63,16 @@ const PieceWorkReview = () => {
 
   const loadPendingAttributions = useCallback(async () => {
     if (!factory?.id || !canWriteCore) return;
+    const request = ++pendingRequest.current;
     setPendingLoading(true);
     setPendingError('');
     try {
-      setPendingRows(await pieceWorkApi.listPendingAttributions());
+      const items = await pieceWorkApi.listPendingAttributions();
+      if (request === pendingRequest.current) setPendingRows(items);
     } catch (err) {
-      setPendingError(readErrorMessage(err, '待归属报工加载失败'));
+      if (request === pendingRequest.current) setPendingError(readErrorMessage(err, '待归属报工加载失败'));
     } finally {
-      setPendingLoading(false);
+      if (request === pendingRequest.current) setPendingLoading(false);
     }
   }, [canWriteCore, factory?.id]);
 
@@ -78,7 +81,9 @@ const PieceWorkReview = () => {
   }, [load]);
 
   useEffect(() => {
+    setPendingRows([]);
     void loadPendingAttributions();
+    return () => { pendingRequest.current += 1; };
   }, [loadPendingAttributions]);
 
   const review = async (row: PieceWorkVerificationItem, result: PieceWorkReviewResult) => {

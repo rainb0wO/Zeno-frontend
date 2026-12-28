@@ -10,6 +10,7 @@ import PieceWorkReview from './PieceWorkReview';
 const listAnomalies = vi.hoisted(() => vi.fn());
 const reviewAnomaly = vi.hoisted(() => vi.fn());
 const listPieceWorks = vi.hoisted(() => vi.fn());
+const listPendingAttributions = vi.hoisted(() => vi.fn());
 
 vi.mock('../../services/pieceWork', async () => {
   const actual = await vi.importActual<typeof import('../../services/pieceWork')>('../../services/pieceWork');
@@ -17,7 +18,8 @@ vi.mock('../../services/pieceWork', async () => {
     ...actual,
     pieceWorkApi: {
       ...actual.pieceWorkApi,
-        list: (...args: unknown[]) => listPieceWorks(...args),
+      list: (...args: unknown[]) => listPieceWorks(...args),
+      listPendingAttributions: (...args: unknown[]) => listPendingAttributions(...args),
       listVerification: (...args: unknown[]) => listAnomalies(...args),
       reviewVerification: (...args: unknown[]) => reviewAnomaly(...args),
     },
@@ -66,8 +68,10 @@ describe('PieceWorkReview', () => {
     listAnomalies.mockReset();
     reviewAnomaly.mockReset();
     listPieceWorks.mockReset();
+    listPendingAttributions.mockReset();
     listAnomalies.mockResolvedValue({ items: [anomaly], note: '按部门负责人及管理员权限展示' });
     reviewAnomaly.mockResolvedValue('核对结果已保存');
+    listPendingAttributions.mockResolvedValue([]);
     listPieceWorks.mockResolvedValue([
       { id: 'w1', employeeId: 'e1', processId: 's1', quantity: 60, completedAt: '2026-11-30T16:30:00Z' },
     ]);
