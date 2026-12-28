@@ -27,7 +27,10 @@ const PieceWorkReview = () => {
   const pending = rows.filter((row) => row.status === 'PENDING');
   const missingCount = pending.filter((row) => row.type === 'MISSING_DAILY_REPORT').length;
   const quantityCount = pending.filter((row) => (
-    row.type === 'HIGH_DAILY_OUTPUT' || row.type === 'DOWNSTREAM_LOW' || row.type === 'OVER_TARGET'
+    row.type === 'PROCESS_REVERSED'
+    || row.type === 'HIGH_DAILY_OUTPUT'
+    || row.type === 'DOWNSTREAM_LOW'
+    || row.type === 'OVER_TARGET'
   )).length;
 
   const load = useCallback(async () => {
@@ -153,7 +156,7 @@ const PieceWorkReview = () => {
           showIcon
           style={{ marginBottom: 16 }}
           title={`待核对：应报未报 ${missingCount} 项，数量异常 ${quantityCount} 项`}
-          description="仅统计列表中待核对的应报未报、单日偏高、后道明显偏低及累计超过目标异常；请结合下方详情人工核实。"
+          description="数量异常包括工序倒挂、单日偏高、后道明显偏低及累计超过目标；请结合下方详情人工核实。"
         />
       )}
       <AppTable

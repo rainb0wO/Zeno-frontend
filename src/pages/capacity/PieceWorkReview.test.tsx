@@ -132,6 +132,17 @@ describe('PieceWorkReview', () => {
     expect(await screen.findByText(/数量异常 0 项/)).toBeInTheDocument();
   });
 
+  it('counts process-reversal anomalies in the quantity summary', async () => {
+    listAnomalies.mockResolvedValue({
+      items: [{ ...anomaly, type: 'PROCESS_REVERSED' }],
+    });
+    renderReview();
+
+    expect(await screen.findByText(/数量异常 1 项/)).toBeInTheDocument();
+    expect(screen.getByText(/数量异常包括工序倒挂/)).toBeInTheDocument();
+    expect(screen.getByText('工序倒挂')).toBeInTheDocument();
+  });
+
   it('locates the matching existing piecework for an eligible correction', async () => {
     const user = userEvent.setup();
     renderReview();
