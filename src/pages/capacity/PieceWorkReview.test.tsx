@@ -1,8 +1,8 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { App as AntdApp, ConfigProvider } from 'antd';
+import { App as AntdApp, ConfigProvider, message } from 'antd';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useFactoryStore } from '../../stores/factoryStore';
 import { useUserStore } from '../../stores/userStore';
 import PieceWorkReview from './PieceWorkReview';
@@ -46,6 +46,15 @@ function renderReview() {
   );
 }
 
+async function destroyMessages() {
+  await act(async () => {
+    message.destroy();
+  });
+  await waitFor(() => {
+    expect(document.querySelector('.ant-message-notice')).not.toBeInTheDocument();
+  });
+}
+
 const anomaly = {
   fingerprint: 'fp-1',
   type: 'HIGH_DAILY_OUTPUT' as const,
@@ -64,6 +73,16 @@ const anomaly = {
 };
 
 describe('PieceWorkReview', () => {
+  beforeAll(() => {
+    ConfigProvider.config({
+      holderRender: (children) => <ConfigProvider theme={{ token: { motion: false } }}>{children}</ConfigProvider>,
+    });
+  });
+  afterAll(() => {
+    ConfigProvider.config({ holderRender: undefined });
+  });
+  afterEach(destroyMessages);
+
   beforeEach(() => {
     listAnomalies.mockReset();
     reviewAnomaly.mockReset();
@@ -80,6 +99,16 @@ describe('PieceWorkReview', () => {
       user: { id: 'u1', username: 'admin', role: 'ADMIN', factoryId: 'f1' },
       role: 'ADMIN',
     });
+  });
+
+  it('cleans up messages produced by a review', async () => {
+    const user = userEvent.setup();
+    renderReview();
+    await user.click(await screen.findByRole('button', { name: /属\s*实/ }));
+    expect(await screen.findByText('核对结果已保存')).toBeInTheDocument();
+
+    await destroyMessages();
+    expect(screen.queryByText('核对结果已保存')).not.toBeInTheDocument();
   });
 
   it('shows anomaly context and records a result of 属实', async () => {
