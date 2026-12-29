@@ -1,19 +1,35 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { App as AntdApp, ConfigProvider } from 'antd';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useFactoryStore } from '../stores/factoryStore';
+import { useUserStore } from '../stores/userStore';
+import { getShanghaiMonth } from '../domain/salary';
 import Dashboard from './Dashboard';
 
 const overview = vi.hoisted(() => vi.fn());
+const salaryReport = vi.hoisted(() => vi.fn());
+const pieceDetails = vi.hoisted(() => vi.fn());
+const verification = vi.hoisted(() => vi.fn());
 const dashboardCss = readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'Dashboard.css'), 'utf8');
 
 vi.mock('../services/dashboard', () => ({
   dashboardApi: {
     overview: (...args: unknown[]) => overview(...args),
+  },
+}));
+
+vi.mock('../services/salary', () => ({
+  salaryApi: { report: (...args: unknown[]) => salaryReport(...args) },
+}));
+
+vi.mock('../services/pieceWork', () => ({
+  pieceWorkApi: {
+    details: (...args: unknown[]) => pieceDetails(...args),
+    listVerification: (...args: unknown[]) => verification(...args),
   },
 }));
 
@@ -35,7 +51,11 @@ function renderBoard() {
 describe('生产看板', () => {
   beforeEach(() => {
     overview.mockReset();
+    salaryReport.mockReset();
+    pieceDetails.mockReset();
+    verification.mockReset();
     useFactoryStore.setState({ currentFactory: { id: 'f1', name: '晴川制衣' }, factories: [] });
+    useUserStore.setState({ role: null });
   });
 
   it('shows production cards, every plan, and all-time completion instead of today versus target', async () => {
@@ -131,5 +151,75 @@ describe('生产看板', () => {
     expect(screen.getByText('未返回进行中总数，仅统计已返回状态')).toBeInTheDocument();
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
     expect(screen.queryByText('80%')).not.toBeInTheDocument();
+  });
+
+  it.each(['ADMIN', 'MANAGER'] as const)('shows existing salary, piecework and pending verification totals for %s', async (role) => {
+    useUserStore.setState({ role });
+    overview.mockResolvedValue({
+      capacity: { todayActual: 7 }, production: { todayOutput: 15, delayedCount: 2, dueSoonCount: 3 },
+      capacityPlans: [],
+    });
+    salaryReport.mockResolvedValue({ salaries: [
+      { piecePay: 100, performance: 20, attendanceBonus: 10, fine: 5, totalSalary: 999 },
+      { piecePay: 50, performance: 0, attendanceBonus: 0, fine: 0, totalSalary: 999 },
+    ] });
+    pieceDetails.mockResolvedValue({ totalQuantity: 42, totalAmount: 150 });
+    verification.mockResolvedValue({
+      items: [
+        { type: 'MISSING_DAILY_REPORT', status: 'PENDING' },
+        { type: 'HIGH_DAILY_OUTPUT', status: 'PENDING' },
+        { type: 'MISSING_DAILY_REPORT', status: 'CONFIRMED' },
+      ],
+      note: '按当前权限展示',
+    });
+    renderBoard();
+
+    expect(await screen.findByText('¥175.00')).toBeInTheDocument();
+    expect(screen.getByText('¥150.00')).toBeInTheDocument();
+    expect(screen.getByText('42')).toBeInTheDocument();
+    const summary = screen.getByText('经营汇总').closest('.ant-card') as HTMLElement;
+    expect(within(summary).getByText('1')).toBeInTheDocument();
+    expect(within(summary).getByText('2')).toBeInTheDocument();
+    expect(within(summary).getByText(/并非全部未填记录/)).toHaveTextContent('按当前权限展示');
+    expect(salaryReport).toHaveBeenCalledWith(getShanghaiMonth());
+    expect(pieceDetails).toHaveBeenCalledWith({ month: getShanghaiMonth() });
+    expect(verification).toHaveBeenCalled();
+    const stats = screen.getByRole('region', { name: '生产指标' });
+    expect(within(stats).getByText('15')).toBeInTheDocument();
+    expect(within(stats).getByText('2')).toBeInTheDocument();
+    expect(within(stats).getByText('3')).toBeInTheDocument();
+  });
+
+  it.each(['USER', 'HR', 'SUPER_ADMIN'] as const)('does not request or show salary summary for %s', async (role) => {
+    useUserStore.setState({ role });
+    overview.mockResolvedValue({
+      capacity: { todayActual: 0 }, production: {}, capacityPlans: [],
+      salary: { monthTotal: 500 },
+    });
+    renderBoard();
+    await screen.findByText('当前没有进行中的计划');
+    expect(screen.queryByText('经营汇总')).not.toBeInTheDocument();
+    expect(salaryReport).not.toHaveBeenCalled();
+    expect(pieceDetails).not.toHaveBeenCalled();
+    expect(verification).not.toHaveBeenCalled();
+  });
+
+  it('shows unavailable values on failures and removes old data when access or factory changes', async () => {
+    useUserStore.setState({ role: 'ADMIN' });
+    overview.mockResolvedValue({ capacity: { todayActual: 0 }, production: {}, capacityPlans: [] });
+    salaryReport.mockResolvedValueOnce({ salaries: [{ piecePay: 100 }] }).mockRejectedValue(new Error('failed'));
+    pieceDetails.mockResolvedValueOnce({ totalQuantity: 42, totalAmount: 90 }).mockRejectedValue(new Error('failed'));
+    verification.mockResolvedValueOnce({ items: [], note: '' }).mockRejectedValue(new Error('failed'));
+    renderBoard();
+    expect(await screen.findByText('¥100.00')).toBeInTheDocument();
+    act(() => useFactoryStore.setState({ currentFactory: { id: 'f2', name: '二厂' } }));
+    expect(screen.queryByText('¥100.00')).not.toBeInTheDocument();
+    expect(await screen.findByText('工资汇总加载失败，请前往工资页面查看。')).toBeInTheDocument();
+    expect(await screen.findByText('计件汇总加载失败，请前往工资页面查看。')).toBeInTheDocument();
+    expect(await screen.findByText('异常核对汇总加载失败，请前往异常计件核对页面查看。')).toBeInTheDocument();
+    const summary = screen.getByText('经营汇总').closest('.ant-card') as HTMLElement;
+    expect(within(summary).getAllByText('—')).toHaveLength(5);
+    act(() => useUserStore.setState({ role: 'USER' }));
+    await waitFor(() => expect(screen.queryByText('经营汇总')).not.toBeInTheDocument());
   });
 });
