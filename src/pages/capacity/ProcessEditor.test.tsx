@@ -50,29 +50,54 @@ describe('ProcessEditor', () => {
     expect(screen.getByTestId('process-seq-b')).toHaveTextContent('2');
     expect(screen.getByTestId('process-seq-c')).toHaveTextContent('3');
 
-    const slots = screen.getAllByRole('button', { name: '在此增加工序' });
+    const otherGroup = document.getElementById('process-category-5')!;
+    const slots = within(otherGroup).getAllByRole('button', { name: '在此增加工序' });
     expect(slots).toHaveLength(4);
     fireEvent.click(slots[0]);
     expect(screen.getByText('将添加为第 1 道工序')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /取\s*消/ }));
 
-    fireEvent.click(screen.getAllByRole('button', { name: '在此增加工序' })[1]);
+    fireEvent.click(within(otherGroup).getAllByRole('button', { name: '在此增加工序' })[1]);
     expect(screen.getByText('将插入为第 2 道工序')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /取\s*消/ }));
 
-    fireEvent.click(screen.getAllByRole('button', { name: '在此增加工序' })[3]);
+    fireEvent.click(within(otherGroup).getAllByRole('button', { name: '在此增加工序' })[3]);
     expect(screen.getByText('将添加到列表末尾')).toBeInTheDocument();
   });
 
   it('inserts before the first process from the top slot', async () => {
     const user = userEvent.setup();
     const { onInsert } = renderEditor();
-    await user.click(screen.getAllByRole('button', { name: '在此增加工序' })[0]);
+    await user.click(within(document.getElementById('process-category-5')!).getAllByRole('button', { name: '在此增加工序' })[0]);
     expect(screen.getByText('将添加为第 1 道工序')).toBeInTheDocument();
     await user.type(screen.getByLabelText('名称'), '预缩');
     await user.click(screen.getByRole('button', { name: /保\s*存/ }));
     await waitFor(() => {
-      expect(onInsert).toHaveBeenCalledWith({ position: 0, name: '预缩', description: undefined });
+      expect(onInsert).toHaveBeenCalledWith({ position: 0, name: '预缩', description: undefined, category: '其他' });
+    });
+  });
+
+  it('defaults a new process to its group and allows selecting another category', async () => {
+    const user = userEvent.setup();
+    const { onInsert } = renderEditor([
+      { id: 'a', name: '裁片', category: '裁剪', sortOrder: 0 },
+      { id: 'b', name: '车缝', category: '缝制', sortOrder: 1 },
+    ]);
+    const cuttingGroup = document.getElementById('process-category-0');
+    await user.click(within(cuttingGroup!).getAllByRole('button', { name: '在此增加工序' }).at(-1)!);
+    const dialog = screen.getByRole('dialog', { name: '增加工序' });
+    expect(within(dialog).getByText('裁剪')).toBeInTheDocument();
+    fireEvent.mouseDown(dialog.querySelector('.ant-select-content')!, { button: 0 });
+    await user.click(await screen.findByRole('option', { name: '包装' }));
+    await user.type(screen.getByLabelText('名称'), '装袋');
+    await user.click(screen.getByRole('button', { name: /保\s*存/ }));
+    await waitFor(() => {
+      expect(onInsert).toHaveBeenCalledWith({
+        position: 1,
+        name: '装袋',
+        description: undefined,
+        category: '包装',
+      });
     });
   });
 
@@ -103,8 +128,8 @@ describe('ProcessEditor', () => {
     const { onReorder } = renderEditor();
     expect(screen.queryByRole('button', { name: '增加工序' })).not.toBeInTheDocument();
 
-    const cutting = screen.getByText('裁剪').closest('.process-row');
-    const sewing = screen.getByText('缝制').closest('.process-row');
+    const cutting = screen.getAllByTestId('process-name').find((node) => node.textContent === '裁剪')?.closest('.process-row');
+    const sewing = screen.getAllByTestId('process-name').find((node) => node.textContent === '缝制')?.closest('.process-row');
     expect(cutting).toBeTruthy();
     expect(sewing).toBeTruthy();
     fireEvent.dragStart(cutting!);
@@ -114,6 +139,60 @@ describe('ProcessEditor', () => {
     expect(screen.getByTestId('process-seq-a')).toHaveTextContent('2');
     expect(screen.getByTestId('process-seq-b')).toHaveTextContent('1');
     expect(onReorder).toHaveBeenCalledWith(['b', 'a', 'c']);
+  });
+
+  it('groups processes in the fixed category order while keeping backend sequence numbers', () => {
+    renderEditor([
+      { id: 'a', name: '包装复核', category: '包装', sortOrder: 0 },
+      { id: 'b', name: '裁片', category: '裁剪', sortOrder: 1 },
+      { id: 'c', name: '返修', category: '其他', sortOrder: 2 },
+      { id: 'd', name: '车缝', category: '缝制', sortOrder: 3 },
+    ]);
+
+    expect(screen.getAllByTestId('process-name').map((node) => node.textContent)).toEqual([
+      '裁片', '车缝', '包装复核', '返修',
+    ]);
+    expect(screen.getByTestId('process-seq-a')).toHaveTextContent('1');
+    expect(screen.getByTestId('process-seq-b')).toHaveTextContent('2');
+    expect(screen.getByTestId('process-seq-c')).toHaveTextContent('3');
+    expect(screen.getByTestId('process-seq-d')).toHaveTextContent('4');
+    expect(screen.getByRole('navigation', { name: '工序分类快速定位' }).querySelectorAll('a')).toHaveLength(6);
+  });
+
+  it('collapses a category and provides category quick-jump links', async () => {
+    const user = userEvent.setup();
+    renderEditor([
+      { id: 'a', name: '裁片', category: '裁剪', sortOrder: 0 },
+      { id: 'b', name: '车缝', category: '缝制', sortOrder: 1 },
+    ]);
+    const sewingHeader = screen.getByRole('button', { name: /缝制.*1 道工序/ });
+    expect(sewingHeader).toHaveAttribute('aria-expanded', 'true');
+    await user.click(sewingHeader);
+    expect(sewingHeader).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText('车缝')).not.toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: '工序分类快速定位' })).toHaveTextContent('缝制');
+  });
+
+  it('changes category when a process is dragged into another category', async () => {
+    const { onReorder } = renderEditor([
+      { id: 'a', name: '裁片', category: '裁剪', sortOrder: 0 },
+      { id: 'b', name: '车缝', category: '缝制', sortOrder: 1 },
+      { id: 'c', name: '剪线', category: '裁剪', sortOrder: 2 },
+    ]);
+    const cutting = screen.getByText('裁片').closest('.process-row');
+    const sewing = screen.getByText('车缝').closest('.process-row');
+    fireEvent.dragStart(cutting!);
+    fireEvent.dragOver(sewing!);
+    fireEvent.drop(sewing!);
+
+    await waitFor(() => {
+      expect(onReorder).toHaveBeenCalledWith(['b', 'a', 'c'], {
+        id: 'a',
+        category: '缝制',
+        previousCategory: '裁剪',
+      });
+    });
+    expect(screen.getAllByTestId('process-name').map((node) => node.textContent)).toEqual(['剪线', '车缝', '裁片']);
   });
 
   it('waits 10 seconds before the delete confirmation can be clicked', async () => {
@@ -151,12 +230,12 @@ describe('ProcessEditor', () => {
   it('sends the price entered while inserting a process', async () => {
     const user = userEvent.setup();
     const { onInsert } = renderEditor();
-    await user.click(screen.getAllByRole('button', { name: '在此增加工序' })[0]);
+    await user.click(within(document.getElementById('process-category-5')!).getAllByRole('button', { name: '在此增加工序' })[0]);
     await user.type(screen.getByLabelText('名称'), '锁边');
     await user.type(screen.getByLabelText('单价'), '0.80');
     await user.click(screen.getByRole('button', { name: /保\s*存/ }));
     await waitFor(() => {
-      expect(onInsert).toHaveBeenCalledWith({ position: 0, name: '锁边', description: undefined, unitPrice: 0.8 });
+      expect(onInsert).toHaveBeenCalledWith({ position: 0, name: '锁边', description: undefined, category: '其他', unitPrice: 0.8 });
     });
   });
 
@@ -248,7 +327,7 @@ describe('ProcessEditor', () => {
     await user.type(name, '开裁');
     await user.click(screen.getByRole('button', { name: /保\s*存/ }));
     await waitFor(() => {
-      expect(onUpdate).toHaveBeenCalledWith('a', { name: '开裁', description: '按纸样' });
+      expect(onUpdate).toHaveBeenCalledWith('a', { name: '开裁', description: '按纸样', category: '其他' });
     });
     expect(onUpdate.mock.calls[0][1]).not.toHaveProperty('unitPrice');
   });
@@ -290,6 +369,7 @@ describe('ProcessEditor', () => {
         position: 0,
         name: '锁边',
         description: undefined,
+        category: '其他',
         unitPrice: 99999999.99,
       });
     });

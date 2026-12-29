@@ -13,7 +13,7 @@ import { processApi, type ProcessRecord, type ProcessStep } from '../../services
 import { styleApi, type StyleSummary } from '../../services/style';
 import { useFactoryStore } from '../../stores/factoryStore';
 import { StylePicker } from '../style/StyleCards';
-import ProcessEditor, { type ProcessInsertRequest } from './ProcessEditor';
+import ProcessEditor, { type ProcessCategoryChange, type ProcessInsertRequest } from './ProcessEditor';
 
 const REPLACE_CONFIRM_TEXT = '将替换全部现有工序，并且这些工序下已有计件会一并删除。';
 const GENERATION_TIMEOUT_MS = 180_000;
@@ -379,13 +379,28 @@ const CapacityDetail = () => {
     }
   };
 
-  const reorderProcesses = async (ids: string[]) => {
+  const reorderProcesses = async (ids: string[], categoryChange?: ProcessCategoryChange) => {
     if (!id) return;
+    let categoryUpdated = false;
     try {
+      if (categoryChange) {
+        await processApi.update(categoryChange.id, { category: categoryChange.category });
+        categoryUpdated = true;
+      }
       await processApi.reorder(id, ids);
       await load();
     } catch (err) {
-      message.error(readErrorMessage(err, '调整工序顺序失败'));
+      let rollbackFailed = false;
+      if (categoryUpdated && categoryChange) {
+        try {
+          await processApi.update(categoryChange.id, { category: categoryChange.previousCategory });
+        } catch {
+          rollbackFailed = true;
+        }
+      }
+      await load();
+      const error = readErrorMessage(err, '调整工序顺序失败');
+      message.error(rollbackFailed ? `${error}；类别回滚失败，请检查工序类别` : error);
       throw err;
     }
   };
